@@ -1,0 +1,45 @@
+[project]
+name = "amy-common"
+version = "0.1.0"
+description = "Code the Amy-WorkspAIce apps share: AI Platform client, MCP server, charts, images."
+license = "AGPL-3.0-or-later"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "httpx>=0.27",
+    "fastapi>=0.115",
+]
+
+[project.optional-dependencies]
+charts = ["matplotlib>=3.9"]
+images = ["pillow>=10.4"]
+dev = [
+    "pytest>=8",
+    "ruff>=0.6",
+    "matplotlib>=3.9",
+    "pillow>=10.4",
+]
+
+[project.urls]
+Source = "https://github.com/Amy-WorkspAIce/common"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/amy_common"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+ignore = ["S101"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["amy_common"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

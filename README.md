@@ -1,0 +1,42 @@
+# amy-common
+
+Code the [Amy-WorkspAIce](https://github.com/Amy-WorkspAIce) apps share, so a fix lands once
+instead of in every app's copy.
+
+| Module | What it is | Used by |
+|---|---|---|
+| `amy_common.ai` | Client for the AI Platform's OpenAI-compatible API: lists chat models, streams replies as `("text" \| "reasoning", chunk)`, `complete()` for set jobs (asks reasoning models not to think, retries once with more room if they only think). Messages name the app (`AIClient(url, key, http, app="Docs")`). | Docs, Sheets, Slides, Tasks, Tavern |
+| `amy_common.mcp` | A small MCP server: tools over the Streamable HTTP transport, single JSON responses, no sessions, cross-origin requests refused. The app checks its API key before handing the request over. | Docs, Sheets, Slides, Tasks |
+| `amy_common.charts` | Charts drawn server-side as PNG (bar, horizontal/stacked bar, line, area, pie, scatter) in a colorblind-safe palette; refuses what wouldn't be readable, with advice. | Docs, Sheets, Slides |
+| `amy_common.images` | Image uploads stored as files with random names; only real PNG/JPEG/GIF/WebP (checked by decoding), big ones scaled down, SVG refused, unused ones pruned. | Docs, Slides |
+
+## Using it
+
+Apps pin a release in `backend/pyproject.toml`; the tarball URL needs no git in the image:
+
+```toml
+dependencies = [
+    "amy-common[charts,images] @ https://github.com/Amy-WorkspAIce/common/archive/refs/tags/v0.1.0.tar.gz",
+]
+
+[tool.hatch.metadata]
+allow-direct-references = true
+```
+
+Extras: `charts` (matplotlib), `images` (Pillow). `ai` and `mcp` need only httpx and FastAPI.
+
+## Changing it
+
+1. Change it here, with tests (`pip install -e ".[dev]"`, then `ruff check .`, `ruff format --check .`, `pytest -q`).
+2. Bump the version in `pyproject.toml` and `src/amy_common/__init__.py`, push, and tag `vX.Y.Z`.
+3. Move each app's pin to the new tag and run its tests.
+
+While working on both at once, install your checkout into the app's venv with
+`pip install -e ../common` and pin the tag once it's released.
+
+Keep it small: only code that two or more apps already use, with nothing app-specific
+(pass names and wording in). Breaking changes bump the minor version while we're at 0.x.
+
+## License
+
+AGPL-3.0-or-later, like the apps.
