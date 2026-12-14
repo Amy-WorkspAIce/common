@@ -6,4 +6,4 @@
 - ``amy_common.images``: image uploads kept as files (needs the ``images`` extra)
 """
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"

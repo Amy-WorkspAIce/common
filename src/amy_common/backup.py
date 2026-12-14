@@ -223,6 +223,46 @@ def export_zip(exporter: Exporter) -> Path:
     return Path(name)
 
 
+SECRET_NAMES = {"secret", "password", "token", "salt", "auth", "p256dh", "endpoint", "api_key"}
+SECRET_ENDINGS = ("_hash", "_secret", "_token", "_password", "_api_key", "_salt")
+
+
+def _secret_column(name: str) -> bool:
+    n = name.lower()
+    return n in SECRET_NAMES or n.endswith(SECRET_ENDINGS)
+
+
+def sqlite_export(
+    db_path: Path, folder: str = "database", skip_tables: Iterable[str] = ()
+) -> Iterable[ExportFile]:
+    """Every table of a SQLite database as ``<folder>/<table>.json`` (a list of rows), for a
+    complete, tool-readable export. Columns that hold secrets (``secret``, ``password``, ``token``,
+    ``api_key``, ``auth``, ``*_hash``, ``*_token``...) and the ``skip_tables`` are left out.
+    JSON text columns stay text."""
+    skip = set(skip_tables)
+    conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    conn.row_factory = sqlite3.Row
+    try:
+        tables = [r[0] for r in conn.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' "
+            "AND name NOT LIKE '%_fts%' ORDER BY name")]  # fmt: skip
+        for table in tables:
+            if table in skip:
+                continue
+            cols = [r[1] for r in conn.execute(f'PRAGMA table_info("{table}")')]
+            keep = [c for c in cols if not _secret_column(c)]
+            if not keep:
+                continue
+            quoted = ", ".join(f'"{c}"' for c in keep)
+            rows = [
+                {c: (v.hex() if isinstance(v, bytes) else v) for c, v in zip(keep, r, strict=True)}
+                for r in conn.execute(f'SELECT {quoted} FROM "{table}"')  # noqa: S608 - names from the schema
+            ]
+            yield f"{folder}/{table}.json", json.dumps(rows, indent=1, ensure_ascii=False)
+    finally:
+        conn.close()
+
+
 def safe_name(text: str, fallback: str = "untitled") -> str:
     """A file name from a title: no slashes or control characters, at most 80 characters."""
     keep = "".join(c if c.isalnum() or c in " -_.,()&'" else "-" for c in (text or ""))

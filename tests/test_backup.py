@@ -16,6 +16,7 @@ from amy_common.backup import (
     backup_router,
     safe_name,
     snapshot,
+    sqlite_export,
     stage_restore,
 )
 
@@ -122,3 +123,24 @@ def test_router(tmp_path):
 def test_safe_name():
     assert safe_name("Q3 plan / draft: v2?") == "Q3 plan - draft- v2"
     assert safe_name("   ") == "untitled"
+
+
+def test_sqlite_export_leaves_out_secrets(tmp_path):
+    import json
+
+    db = sqlite3.connect(tmp_path / "x.db")
+    db.execute("CREATE TABLE users (id, username, password_hash)")
+    db.execute("INSERT INTO users VALUES (1, 'alex', 'pbkdf2$...')")
+    db.execute("CREATE TABLE webhooks (id, url, secret)")
+    db.execute("CREATE TABLE sessions (token_hash)")
+    db.execute("CREATE TABLE skipped (x)")
+    db.execute("CREATE TABLE projects (key, name, author, api_key, keyboard)")
+    db.execute("INSERT INTO projects VALUES ('AMY', 'Amy', 'alex', 'k', 1)")
+    db.commit()
+    db.close()
+    files = dict(sqlite_export(tmp_path / "x.db", skip_tables=["skipped"]))
+    assert set(files) == {"database/users.json", "database/webhooks.json", "database/projects.json"}
+    assert json.loads(files["database/projects.json"]) == [
+        {"key": "AMY", "name": "Amy", "author": "alex", "keyboard": 1}
+    ]
+    assert json.loads(files["database/users.json"]) == [{"id": 1, "username": "alex"}]
