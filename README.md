@@ -16,14 +16,16 @@ Apps pin a release in `backend/pyproject.toml`; the tarball URL needs no git in 
 
 ```toml
 dependencies = [
-    "amy-common[charts,images] @ https://github.com/Amy-WorkspAIce/common/archive/refs/tags/v0.1.0.tar.gz",
+    "amy-common[charts,images] @ https://github.com/Amy-WorkspAIce/common/archive/refs/tags/v0.2.0.tar.gz",
 ]
 
 [tool.hatch.metadata]
 allow-direct-references = true
 ```
 
-Extras: `charts` (matplotlib), `images` (Pillow). `ai` and `mcp` need only httpx and FastAPI.
+Extras: `charts` (matplotlib), `images` (Pillow). `ai`, `mcp` and `backup` need only httpx and FastAPI.
+
+`backup` (v0.2): `backup_router(...)` gives an app `GET /api/backup` (a consistent `.tar.gz` of its data), `POST /api/backup/restore` (staged, applied by `apply_pending_restore()` at the next start) and `GET /api/export` (its content in open formats, no secrets), all under the app's own key. The hub uses them for backups (AMY-63).
 
 ## Changing it
 
