@@ -33,6 +33,8 @@ Extras: `charts` (matplotlib), `images` (Pillow). `ai`, `mcp` and `backup` need 
 
 `hub_accounts` (v0.5): hub service accounts for apps without accounts of their own (Sheets, Slides, Tavern). `HubAccounts(path, app_name, scopes)` keeps what the hub pushes (`PUT /api/service-accounts/hub/<id>` with a key hash and `grants.scopes`) in a database of its own, so exports never carry it; `authorize(request, token)` lets a key through with only its scopes; `router(dependency)` adds the hub's routes plus `GET /api/service-accounts/me` and `GET /api/scopes`. Add `HubAccounts.RULES` to the app's scope rules.
 
+`files` (v0.6): the files API every document app serves for Home (ADR-0017): `files_router(source, dependency)` mounts `GET /api/files` (folder, search words, recent), `PATCH /api/files/{id}` (rename, move) and `DELETE /api/files/{id}`; the app's `FileSource` answers only with what the request's person may see. Also in v0.6, `Identity` accepts the hub's 5-minute **access tokens** (`kind: "access"`), so Home can call an app as the signed-in person.
+
 ## Changing it
 
 1. Change it here, with tests (`pip install -e ".[dev]"`, then `ruff check .`, `ruff format --check .`, `pytest -q`).

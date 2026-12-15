@@ -12,6 +12,10 @@ it (signature, audience, expiry, single use) and starts a session of the app's o
 service accounts (``amy_`` keys, only their hash is stored). What they may use is given to them
 as shares, like a person.
 
+**Access tokens** (ADR-0017): Home calls an app's API for a person with a 5-minute token the
+hub signs with the app's secret (``kind: "access"``). It can be used until it expires, starts
+no session, and acts exactly as that person.
+
 **Shares** give a person (or everyone signed in, ``*``) a role on an item: viewer or editor.
 
 **Before accounts**, apps had one user. The first hub admin to sign in becomes the owner of
@@ -37,6 +41,7 @@ RANK = {None: 0, "guest": 1, "viewer": 2, "editor": 3, "owner": 4}
 EVERYONE = "*"
 SESSION_DAYS = 30
 TOKEN_LEEWAY = 30  # seconds of clock difference allowed between the hub and the app
+ACCESS_MAX = 600  # access tokens live at most this long (the hub gives 5 minutes)
 USERNAME = re.compile(r"^[A-Za-z0-9_.-]{2,32}$")
 RESERVED = ("me", "everyone", "all", "amy")
 
@@ -265,6 +270,8 @@ class Identity:
             raise AccessError(f"That sign-in link has expired. {again}", 401)
         if not USERNAME.match(str(claims.get("name") or "")):
             raise AccessError("That sign-in link has no valid account name.", 401)
+        if claims.get("kind", "sign-in") != "sign-in":
+            raise AccessError("That isn't a sign-in link.", 401)
         jti = str(claims.get("jti") or "")
         if not jti:
             raise AccessError("That sign-in link isn't valid.", 401)
@@ -319,8 +326,48 @@ class Identity:
         with self.connect() as conn:
             conn.execute("DELETE FROM sessions WHERE token_hash = ?", (key_hash(token),))
 
+    def access(self, token: str) -> Actor | None:
+        """The person an access token from the hub stands for (ADR-0017), or None."""
+        if not self.secret or token.count(".") != 1:
+            return None
+        try:
+            payload, sig = token.split(".")
+            want = hmac.new(self.secret.encode(), payload.encode(), hashlib.sha256).digest()
+            if not hmac.compare_digest(want, _unb64(sig)):
+                return None
+            claims = json.loads(_unb64(payload))
+        except (ValueError, TypeError):
+            return None
+        now = time.time()
+        exp, iat = claims.get("exp"), claims.get("iat")
+        if (
+            claims.get("kind") != "access"
+            or claims.get("aud") != self.app_id
+            or not isinstance(exp, int | float)
+            or not isinstance(iat, int | float)
+            or exp + TOKEN_LEEWAY < now
+            or exp - iat > ACCESS_MAX
+            or not USERNAME.match(str(claims.get("name") or ""))
+        ):
+            return None
+        name = claims["name"]
+        role = "admin" if claims.get("role") == "admin" else "member"
+        with self.connect() as conn:
+            if conn.execute(
+                "SELECT 1 FROM users WHERE username = ? AND role = 'bot'", (name,)
+            ).fetchone():
+                return None
+            conn.execute(
+                "INSERT INTO users (username, hub_id, role, first_seen, last_seen) "
+                "VALUES (?, ?, ?, ?, ?) ON CONFLICT(username) DO UPDATE SET "
+                "role = excluded.role, last_seen = excluded.last_seen",
+                (name, str(claims.get("sub") or ""), role, now, now),
+            )
+        return Actor(name, role)  # (claiming data from before accounts happens at sign-in)
+
     def actor_for(self, token: str, api_key: str) -> Actor | None:
-        """Who a bearer token is: the service (the API key), a session, or a bot."""
+        """Who a bearer token is: the service (the API key), a session, a bot, or a person
+        through an access token from the hub."""
         if not token:
             return None
         if hmac.compare_digest(token.encode(), api_key.encode()):
@@ -329,7 +376,7 @@ class Identity:
             return self.session(token)
         if token.startswith((self.key_prefix, "amy_")):
             return self.service_key(token)
-        return None
+        return self.access(token)
 
     # ---- service keys ----
 

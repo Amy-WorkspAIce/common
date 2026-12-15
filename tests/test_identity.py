@@ -129,3 +129,25 @@ def test_shares(ident):
     ident.forget_item("doc", "d1")
     assert ident.shares("doc", "d1") == []
     assert better(None, "viewer", "editor") == "editor"
+
+
+def access_token(name="sam", role="member", aud="docs", life=300, kind="access", secret=SECRET):
+    now = int(time.time())
+    claims = {"v": 1, "kind": kind, "aud": aud, "sub": "u1", "name": name, "role": role,
+              "iat": now, "exp": now + life}  # fmt: skip
+    return sign_token(secret, claims)
+
+
+def test_access_tokens(ident):
+    actor = ident.actor_for(access_token(), "api-key")
+    assert actor == Actor("sam", "member")
+    again = ident.actor_for(access_token(), "api-key")  # reusable until it expires
+    assert again == actor and ident.is_user("sam")
+    for bad in [access_token(aud="tasks"), access_token(life=-100), access_token(life=3600),
+                access_token(kind="sign-in"), access_token(secret="other"),  # noqa: S106
+                access_token(name="x")]:  # fmt: skip
+        assert ident.actor_for(bad, "api-key") is None
+    # An access token can't start a session, and a sign-in token isn't an access token.
+    with pytest.raises(AccessError):
+        ident.sign_in(access_token())
+    assert ident.actor_for(token(name="kim", jti="j9"), "api-key") is None
