@@ -1,0 +1,131 @@
+import sqlite3
+import time
+from contextlib import contextmanager
+
+import pytest
+
+from amy_common.identity import (
+    EVERYONE,
+    SERVICE,
+    AccessError,
+    Actor,
+    Identity,
+    better,
+    key_hash,
+    sign_token,
+)
+
+SECRET = "s3cret"  # noqa: S105 - a test secret
+
+
+@pytest.fixture
+def ident(tmp_path):
+    path = tmp_path / "app.db"
+
+    @contextmanager
+    def connect():
+        conn = sqlite3.connect(path)
+        conn.row_factory = sqlite3.Row
+        try:
+            with conn:
+                yield conn
+        finally:
+            conn.close()
+
+    return Identity(connect, SECRET, "docs", "Docs", "dcs_", "dsk_")
+
+
+def token(name="alex", role="admin", jti="j1", aud="docs", exp=None, secret=SECRET):
+    claims = {"name": name, "role": role, "jti": jti, "aud": aud, "sub": "h1",
+              "exp": exp if exp is not None else time.time() + 60}  # fmt: skip
+    return sign_token(secret, claims)
+
+
+def test_sign_in_and_owner(ident):
+    session, actor, claimed = ident.sign_in(token())
+    assert session.startswith("dcs_") and actor == Actor("alex", "admin") and claimed
+    assert ident.owner() == "alex"
+    assert ident.session(session) == actor
+    assert ident.actor_for(session, "api") == actor
+    assert ident.actor_for("api", "api") == SERVICE
+    assert ident.me(SERVICE) == "alex"
+    # A second admin doesn't take over.
+    _, _, claimed = ident.sign_in(token("sam", jti="j2"))
+    assert not claimed and ident.owner() == "alex"
+    ident.sign_out(session)
+    assert ident.session(session) is None
+
+
+@pytest.mark.parametrize("bad, words", [
+    ({"secret": "other"}, "isn't valid"),
+    ({"aud": "tasks"}, "another app"),
+    ({"exp": 1}, "expired"),
+    ({"name": "x"}, "no valid account name"),
+])  # fmt: skip
+def test_bad_tokens(ident, bad, words):
+    with pytest.raises(AccessError, match=words):
+        ident.sign_in(token(**bad))
+
+
+def test_token_single_use(ident):
+    t = token()
+    ident.sign_in(t)
+    with pytest.raises(AccessError, match="already used"):
+        ident.sign_in(t)
+
+
+def test_no_secret(tmp_path, ident):
+    ident.secret = None
+    with pytest.raises(AccessError) as exc:
+        ident.sign_in(token())
+    assert exc.value.status == 400
+
+
+def test_service_keys(ident):
+    key, row = ident.create_service_key("ci-bot", "alex")
+    assert key.startswith("dsk_") and row["hint"] == key[-4:]
+    assert ident.actor_for(key, "api") == Actor("ci-bot", "bot")
+    with pytest.raises(AccessError, match="already"):
+        ident.create_service_key("CI-bot", "alex")
+    with pytest.raises(AccessError):
+        ident.create_service_key("amy", "alex")
+    ident.set_share("space", "s1", "ci-bot", "viewer", "alex")
+    assert ident.bot_items("space", "ci-bot") == {"s1": "viewer"}
+    new = ident.rotate_service_key(row["id"])
+    assert ident.service_key(key) is None and ident.service_key(new).username == "ci-bot"
+    ident.revoke_service_key(row["id"])
+    assert ident.service_key(new) is None and ident.bot_items("space", "ci-bot") == {}
+    assert not ident.is_user("ci-bot")
+
+
+def test_hub_accounts(ident):
+    key = "amy_" + "x" * 40
+    ident.put_hub_account("a1", "claude", key_hash(key))
+    assert ident.actor_for(key, "api") == Actor("claude", "bot")
+    with pytest.raises(AccessError, match="renamed"):
+        ident.put_hub_account("a1", "other", key_hash(key))
+    with pytest.raises(AccessError, match="managed in the hub"):
+        ident.revoke_service_key("hub-a1")
+    ident.remove_hub_account("a1")
+    assert ident.service_key(key) is None
+    # A bot's name can't sign in as a person.
+    ident.put_hub_account("a2", "robo", key_hash(key))
+    with pytest.raises(AccessError, match="bot"):
+        ident.sign_in(token("robo"))
+
+
+def test_shares(ident):
+    ident.set_share("doc", "d1", "sam", "viewer", "alex", owner="alex")
+    ident.set_share("doc", "d1", "everyone", "editor", "alex", owner="alex")
+    assert ident.shared_role("doc", "d1", "sam") == "editor"
+    assert ident.shared_role("doc", "d1", "kim") == "editor"
+    assert [s["username"] for s in ident.shares("doc", "d1")] == [EVERYONE, "sam"]
+    assert ident.shared_ids("doc", "sam") == {"d1": "editor"}
+    with pytest.raises(AccessError, match="owns it"):
+        ident.set_share("doc", "d1", "Alex", "viewer", "alex", owner="alex")
+    with pytest.raises(AccessError, match="viewer or editor"):
+        ident.set_share("doc", "d1", "kim", "owner", "alex")
+    ident.set_share("doc", "d1", "sam", None, "alex")
+    ident.forget_item("doc", "d1")
+    assert ident.shares("doc", "d1") == []
+    assert better(None, "viewer", "editor") == "editor"

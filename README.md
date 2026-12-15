@@ -27,6 +27,8 @@ Extras: `charts` (matplotlib), `images` (Pillow). `ai`, `mcp` and `backup` need 
 
 `backup` (v0.2): `backup_router(...)` gives an app `GET /api/backup` (a consistent `.tar.gz` of its data), `POST /api/backup/restore` (staged, applied by `apply_pending_restore()` at the next start) and `GET /api/export` (its content in open formats, no secrets), all under the app's own key. The hub uses them for backups (AMY-63). `sqlite_export(db)` (v0.2.1) adds every table as JSON to an export, without secret columns.
 
+`identity` (v0.3): accounts for an app opened from the hub. `Identity(...)` exchanges the hub's one-time sign-in token for a session, keeps users, sessions, per-item shares (viewer or editor, or everyone signed in) and service keys (named bots with their own key, scoped to items, made in the app or pushed by the hub's service accounts). `actor_for(token, api_key)` says who a request is: the API key is the service (Amy, scripts). Docs uses it (ADR-0016); Tasks moves onto it later.
+
 ## Changing it
 
 1. Change it here, with tests (`pip install -e ".[dev]"`, then `ruff check .`, `ruff format --check .`, `pytest -q`).
