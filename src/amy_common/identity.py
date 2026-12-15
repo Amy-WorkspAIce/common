@@ -78,6 +78,10 @@ CREATE TABLE IF NOT EXISTS service_keys (
     created_at REAL NOT NULL,
     last_used_at REAL
 );
+CREATE TABLE IF NOT EXISTS service_key_scopes (
+    key_id TEXT PRIMARY KEY,               -- service_keys.id
+    scopes TEXT NOT NULL                   -- JSON list (amy_common.scopes)
+);
 CREATE TABLE IF NOT EXISTS identity_meta (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -98,6 +102,8 @@ class AccessError(ValueError):
 class Actor:
     username: str
     role: str = "member"  # admin or member (from the hub), service (the API key), bot (a key)
+    # What a bot may do (amy_common.scopes); None: no limit (people, the service, older keys).
+    scopes: frozenset[str] | None = None
 
     @property
     def service(self) -> bool:
@@ -330,7 +336,9 @@ class Identity:
     def service_key(self, token: str) -> Actor | None:
         """The bot a service key acts as, or None."""
         row = self._one(
-            "SELECT id, name, last_used_at FROM service_keys WHERE key_hash = ?", (key_hash(token),)
+            "SELECT k.id, k.name, k.last_used_at, s.scopes FROM service_keys k LEFT JOIN "
+            "service_key_scopes s ON s.key_id = k.id WHERE k.key_hash = ?",
+            (key_hash(token),),
         )
         if row is None:
             return None
@@ -340,7 +348,24 @@ class Identity:
                 conn.execute(
                     "UPDATE service_keys SET last_used_at = ? WHERE id = ?", (now, row["id"])
                 )
-        return Actor(row["name"], "bot")
+        scopes = frozenset(json.loads(row["scopes"])) if row["scopes"] is not None else None
+        return Actor(row["name"], "bot", scopes)
+
+    def scopes_of(self, key_id: str) -> list[str] | None:
+        """A service key's scopes, or None if it has no list (no limit beyond its shares)."""
+        row = self._one("SELECT scopes FROM service_key_scopes WHERE key_id = ?", (key_id,))
+        return json.loads(row["scopes"]) if row else None
+
+    def set_scopes(self, key_id: str, scopes: list[str] | None) -> None:
+        with self.connect() as conn:
+            if scopes is None:
+                conn.execute("DELETE FROM service_key_scopes WHERE key_id = ?", (key_id,))
+            else:
+                conn.execute(
+                    "INSERT INTO service_key_scopes VALUES (?, ?) ON CONFLICT(key_id) "
+                    "DO UPDATE SET scopes = excluded.scopes",
+                    (key_id, json.dumps(sorted(set(scopes)))),
+                )
 
     def service_keys(self) -> list[dict]:
         keys = self._rows(
@@ -349,6 +374,7 @@ class Identity:
         )
         for k in keys:
             k["from_hub"] = bool(k["from_hub"])
+            k["scopes"] = self.scopes_of(k["id"])
         return keys
 
     def service_key_row(self, key_id: str) -> dict:
@@ -357,14 +383,17 @@ class Identity:
             raise AccessError("No such service key.", 404)
         return row
 
-    def _free_bot_name(self, name: str) -> str:
+    def _free_bot_name(self, name: str, taken_status: int = 400) -> str:
         name = (name or "").strip().lstrip("@")
         if not USERNAME.match(name) or name.lower() in RESERVED:
             raise AccessError("Name the bot with 2-32 letters, digits, . _ - (not me or amy).", 400)
         if self.is_user(name) or self._one(
             "SELECT 1 AS x FROM service_keys WHERE name = ?", (name,)
         ):
-            raise AccessError(f"{name} is already a person or a bot here; pick another name.", 409)
+            raise AccessError(
+                f"{name} is already a person or a bot in {self.app_name}; pick another name.",
+                taken_status,
+            )
         return name
 
     def create_service_key(self, name: str, by: str) -> tuple[str, dict]:
@@ -398,7 +427,7 @@ class Identity:
             with self.connect() as conn:
                 conn.execute("UPDATE service_keys SET key_hash = ? WHERE id = ?", (hashed, key_id))
         else:
-            name = self._free_bot_name(name)
+            name = self._free_bot_name(name, 409)
             with self.connect() as conn:
                 conn.execute(
                     "INSERT INTO service_keys VALUES (?, ?, ?, 'hub', 'hub', ?, NULL)",
@@ -430,6 +459,7 @@ class Identity:
             raise AccessError("This account is managed in the hub: revoke it there.", 400)
         with self.connect() as conn:
             conn.execute("DELETE FROM service_keys WHERE id = ?", (key_id,))
+            conn.execute("DELETE FROM service_key_scopes WHERE key_id = ?", (key_id,))
             conn.execute("DELETE FROM shares WHERE username = ?", (row["name"],))
             conn.execute("DELETE FROM users WHERE username = ? AND role = 'bot'", (row["name"],))
 

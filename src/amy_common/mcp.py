@@ -57,12 +57,17 @@ class McpTool:
 
 
 class McpServer:
-    def __init__(self, name: str, version: str, instructions: str, tools: list[McpTool]):
-        """``name`` is the app's display name ("Docs"): sent as serverInfo and used in errors."""
+    def __init__(self, name: str, version: str, instructions: str, tools: list[McpTool],
+                 scopes=None):  # fmt: skip
+        """``name`` is the app's display name ("Docs"): sent as serverInfo and used in errors.
+        ``scopes`` (an amy_common.scopes.ScopeMap with tool rules) limits service accounts
+        (``request.state.scopes``) to the tools their scopes allow: the others aren't listed,
+        and calling one says which scope it needs."""
         self.name = name
         self.version = version
         self.instructions = instructions
         self.tools = {t.name: t for t in tools}
+        self.scopes = scopes
 
     async def handle(self, request: Request) -> Response:
         origin = request.headers.get("origin")
@@ -72,13 +77,14 @@ class McpServer:
             message = json.loads(await request.body())
         except ValueError:
             return _error(None, -32700, "Parse error")
+        allowed = getattr(request.state, "scopes", None) if self.scopes is not None else None
         if isinstance(message, list):  # batches (older protocol versions)
-            replies = [r for m in message if (r := await self._one(m)) is not None]
+            replies = [r for m in message if (r := await self._one(m, allowed)) is not None]
             return JSONResponse(replies) if replies else Response(status_code=202)
-        reply = await self._one(message)
+        reply = await self._one(message, allowed)
         return JSONResponse(reply) if reply is not None else Response(status_code=202)
 
-    async def _one(self, message: object) -> dict | None:
+    async def _one(self, message: object, allowed=None) -> dict | None:
         if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
             return _reply(None, error={"code": -32600, "message": "Invalid request"})
         if "method" not in message:
@@ -101,8 +107,17 @@ class McpServer:
         if method == "ping":
             return _reply(mid, {})
         if method == "tools/list":
-            return _reply(mid, {"tools": [t.spec() for t in self.tools.values()]})
+            tools = [
+                t
+                for t in self.tools.values()
+                if allowed is None or self.scopes.tool_refusal(allowed, t.name) is None
+            ]
+            return _reply(mid, {"tools": [t.spec() for t in tools]})
         if method == "tools/call":
+            if allowed is not None and (
+                why := self.scopes.tool_refusal(allowed, str(params.get("name", "")))
+            ):
+                return _reply(mid, _text(why, error=True))
             return _reply(mid, await self._call(params))
         return _reply(mid, error={"code": -32601, "message": f"Unknown method: {method}"})
 
