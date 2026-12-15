@@ -35,6 +35,8 @@ Extras: `charts` (matplotlib), `images` (Pillow). `ai`, `mcp` and `backup` need 
 
 `files` (v0.6): the files API every document app serves for Home (ADR-0017): `files_router(source, dependency)` mounts `GET /api/files` (folder, search words, recent), `PATCH /api/files/{id}` (rename, move) and `DELETE /api/files/{id}`; the app's `FileSource` answers only with what the request's person may see. Also in v0.6, `Identity` accepts the hub's 5-minute **access tokens** (`kind: "access"`), so Home can call an app as the signed-in person.
 
+`people` (v0.7): signing people in through the hub for apps without sharing yet (Sheets, Slides): `People(path, hub_secret, app_id, app_name, session_prefix)` stores sessions, `people.router()` adds `POST /api/auth/hub` and `POST /api/auth/sign-out`, and `people.actor(token)` is the person behind a session or an access token.
+
 ## Changing it
 
 1. Change it here, with tests (`pip install -e ".[dev]"`, then `ruff check .`, `ruff format --check .`, `pytest -q`).
