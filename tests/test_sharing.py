@@ -3,7 +3,7 @@ import time
 from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.testclient import TestClient
 
-from amy_common.identity import sign_token
+from amy_common.identity import Actor, sign_token
 from amy_common.people import People
 from amy_common.sharing import Sharing, actor_of
 
@@ -106,6 +106,9 @@ def test_sharing(tmp_path, monkeypatch):
     # The owner stops sharing the old one with everyone.
     assert c.delete("/api/shares/old?username=everyone", headers=s["alex"]).status_code == 200
     assert c.get("/api/workbooks/old", headers=s["sam"]).status_code == 404
+    # A service account (a bot) is the service: it sees everything its scopes allow.
+    request = type("R", (), {"state": type("S", (), {"actor": Actor("amy-bot", "bot")})()})()
+    assert actor_of(request) is None
     assert [p["username"] for p in c.get("/api/people", headers=s["kim"]).json()] == [
         "alex",
         "kim",

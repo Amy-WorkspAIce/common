@@ -39,7 +39,8 @@ CREATE TABLE IF NOT EXISTS owners (
 
 def actor_of(request: Request) -> Actor | None:
     """The signed-in person, or None for the service (the app's key, a service account)."""
-    return getattr(request.state, "actor", None)
+    actor = getattr(request.state, "actor", None)
+    return None if actor is None or actor.service or actor.bot else actor
 
 
 class Sharing:
