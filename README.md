@@ -31,6 +31,8 @@ Extras: `charts` (matplotlib), `images` (Pillow). `ai`, `mcp` and `backup` need 
 
 `scopes` (v0.4): what a service account may do, per area of an app (AMY-116). An app declares `Scope`s (`tasks:read`, `tasks:write`...) and a `ScopeMap` of rules from routes (`"GET /api/tasks*"`) and MCP tools (`"list_*"`) to scopes. Key, token and account routes map to `NEVER`. `check(request)` refuses a service account without the route's scope (403, naming the scope); `McpServer(..., scopes=)` lists and runs only the tools a bot's scopes allow. `uncovered(app)` and `uncovered_tools(names)` list anything without a scope, for a test that keeps every route covered. `manifest()` gives the list for the app's `amy-app.json` (`scopes`), which the hub shows as checkboxes.
 
+`hub_accounts` (v0.5): hub service accounts for apps without accounts of their own (Sheets, Slides, Tavern). `HubAccounts(path, app_name, scopes)` keeps what the hub pushes (`PUT /api/service-accounts/hub/<id>` with a key hash and `grants.scopes`) in a database of its own, so exports never carry it; `authorize(request, token)` lets a key through with only its scopes; `router(dependency)` adds the hub's routes plus `GET /api/service-accounts/me` and `GET /api/scopes`. Add `HubAccounts.RULES` to the app's scope rules.
+
 ## Changing it
 
 1. Change it here, with tests (`pip install -e ".[dev]"`, then `ruff check .`, `ruff format --check .`, `pytest -q`).
