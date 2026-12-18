@@ -40,8 +40,8 @@ ROLES = ("viewer", "editor", "owner")
 RANK = {None: 0, "guest": 1, "viewer": 2, "editor": 3, "owner": 4}
 EVERYONE = "*"
 SESSION_DAYS = 30
-TOKEN_LEEWAY = 30  # seconds of clock difference allowed between the hub and the app
-ACCESS_MAX = 600  # access tokens live at most this long (the hub gives 5 minutes)
+TOKEN_LEEWAY = 30
+ACCESS_MAX = 600
 USERNAME = re.compile(r"^[A-Za-z0-9_.-]{2,32}$")
 RESERVED = ("me", "everyone", "all", "amy")
 
@@ -106,8 +106,7 @@ class AccessError(ValueError):
 @dataclass(frozen=True)
 class Actor:
     username: str
-    role: str = "member"  # admin or member (from the hub), service (the API key), bot (a key)
-    # What a bot may do (amy_common.scopes); None: no limit (people, the service, older keys).
+    role: str = "member"
     scopes: frozenset[str] | None = None
 
     @property
@@ -184,8 +183,6 @@ class Identity:
         with connect() as conn:
             conn.executescript(SCHEMA)
 
-    # ---- small helpers ----
-
     def _one(self, sql: str, params: tuple = ()) -> dict | None:
         with self.connect() as conn:
             row = conn.execute(sql, params).fetchone()
@@ -209,8 +206,6 @@ class Identity:
                     "DO UPDATE SET value = excluded.value",
                     (key, value),
                 )
-
-    # ---- who ----
 
     @property
     def accounts(self) -> bool:
@@ -245,8 +240,6 @@ class Identity:
     def user(self, name: str) -> Actor | None:
         row = self._one("SELECT username, role FROM users WHERE username = ?", (name,))
         return Actor(row["username"], row["role"]) if row else None
-
-    # ---- signing in ----
 
     def verify(self, token: str) -> dict:
         """Check a hub sign-in token: signature, audience, expiry and single use."""
@@ -363,7 +356,7 @@ class Identity:
                 "role = excluded.role, last_seen = excluded.last_seen",
                 (name, str(claims.get("sub") or ""), role, now, now),
             )
-        return Actor(name, role)  # (claiming data from before accounts happens at sign-in)
+        return Actor(name, role)
 
     def actor_for(self, token: str, api_key: str) -> Actor | None:
         """Who a bearer token is: the service (the API key), a session, a bot, or a person
@@ -377,8 +370,6 @@ class Identity:
         if token.startswith((self.key_prefix, "amy_")):
             return self.service_key(token)
         return self.access(token)
-
-    # ---- service keys ----
 
     def service_key(self, token: str) -> Actor | None:
         """The bot a service key acts as, or None."""
@@ -513,8 +504,6 @@ class Identity:
     def remove_hub_account(self, hub_id: str) -> None:
         if self._one("SELECT 1 AS x FROM service_keys WHERE id = ?", (f"hub-{hub_id}",)):
             self.revoke_service_key(f"hub-{hub_id}", from_hub=True)
-
-    # ---- shares ----
 
     def shared_role(self, item_type: str, item_id: str, username: str) -> str | None:
         """The role shared with this person (or everyone) on one item."""

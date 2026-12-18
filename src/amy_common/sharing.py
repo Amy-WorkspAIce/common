@@ -47,13 +47,11 @@ class Sharing:
     def __init__(self, people: People, kind: str, noun: str, param: str):
         self.people = people
         self.id = people.identity
-        self.kind = kind  # item_type in the shares table
-        self.noun = noun  # for messages: "No such workbook"
-        self.param = param  # the path parameter that holds a document id
+        self.kind = kind
+        self.noun = noun
+        self.param = param
         with self.id.connect() as conn:
             conn.executescript(SCHEMA)
-
-    # ---- owners ----
 
     def _row(self, item_id: str) -> dict | None:
         return self.id._one(
@@ -123,8 +121,6 @@ class Sharing:
                               owner=to.username)  # fmt: skip
         return to.username
 
-    # ---- roles ----
-
     def role(self, item_id: str, actor: Actor | None) -> str | None:
         """owner, editor, viewer or None."""
         if actor is None or actor.service:
@@ -164,8 +160,6 @@ class Sharing:
 
     def _by(self, actor: Actor | None) -> str:
         return actor.username if actor and not actor.service else (self.id.owner() or "")
-
-    # ---- FastAPI ----
 
     def guard(self):
         """A dependency for the app's router: any route with the document id in its path needs

@@ -33,7 +33,6 @@ class McpTool:
     properties: dict = field(default_factory=dict)
     required: list[str] = field(default_factory=list)
     read_only: bool = False
-    # Changes that can't be undone (or not easily); edits the app keeps revisions of aren't.
     destructive: bool = False
 
     def spec(self) -> dict:
@@ -78,7 +77,7 @@ class McpServer:
         except ValueError:
             return _error(None, -32700, "Parse error")
         allowed = getattr(request.state, "scopes", None) if self.scopes is not None else None
-        if isinstance(message, list):  # batches (older protocol versions)
+        if isinstance(message, list):
             replies = [r for m in message if (r := await self._one(m, allowed)) is not None]
             return JSONResponse(replies) if replies else Response(status_code=202)
         reply = await self._one(message, allowed)
@@ -88,11 +87,11 @@ class McpServer:
         if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
             return _reply(None, error={"code": -32600, "message": "Invalid request"})
         if "method" not in message:
-            return None  # a response to something we never asked
+            return None
         mid, method = message.get("id"), message["method"]
         params = message.get("params") or {}
         if mid is None:
-            return None  # notifications (initialized, cancelled...) need no answer
+            return None
         if method == "initialize":
             asked = params.get("protocolVersion")
             return _reply(

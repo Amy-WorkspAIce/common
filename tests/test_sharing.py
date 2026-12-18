@@ -7,7 +7,7 @@ from amy_common.identity import Actor, sign_token
 from amy_common.people import People
 from amy_common.sharing import Sharing, actor_of
 
-SECRET = "s3cret"  # noqa: S105 - a test secret
+SECRET = "s3cret"  # noqa: S105
 
 
 def make(tmp_path):
@@ -61,19 +61,16 @@ def make(tmp_path):
 
 def test_sharing(tmp_path, monkeypatch):
     c, s = make(tmp_path)
-    # Before accounts: alex (first admin) owns it, everyone edits it.
     assert c.get("/api/shares/old", headers=s["alex"]).json()["role"] == "owner"
     assert c.patch("/api/workbooks/old", headers=s["sam"]).status_code == 200
-    # New ones are private to whoever made them.
     assert c.post("/api/workbooks/plan", headers=s["sam"]).status_code == 201
     assert c.get("/api/workbooks", headers=s["kim"]).json() == ["old"]
     assert c.get("/api/workbooks/plan", headers=s["kim"]).status_code == 404
-    assert c.get("/api/workbooks/plan", headers=s["alex"]).status_code == 404  # admins too
+    assert c.get("/api/workbooks/plan", headers=s["alex"]).status_code == 404
     assert c.get("/api/workbooks", headers={"Authorization": "Bearer main-key"}).json() == [
         "old",
         "plan",
     ]
-    # Share as viewer: kim reads but can't change or reshare.
     r = c.put("/api/shares/plan", headers=s["sam"], json={"username": "kim", "role": "viewer"})
     assert r.status_code == 200 and r.json()["shares"][0]["username"] == "kim"
     assert c.get("/api/workbooks/plan", headers=s["kim"]).status_code == 200
@@ -91,7 +88,6 @@ def test_sharing(tmp_path, monkeypatch):
         ).status_code
         == 400
     )
-    # Give it away: sam keeps editing.
     assert (
         c.put("/api/shares/plan/owner", headers=s["sam"], json={"username": "kim"}).status_code
         == 200
@@ -103,10 +99,8 @@ def test_sharing(tmp_path, monkeypatch):
         c.put("/api/shares/plan/owner", headers=s["kim"], json={"username": "nobody"}).status_code
         == 400
     )
-    # The owner stops sharing the old one with everyone.
     assert c.delete("/api/shares/old?username=everyone", headers=s["alex"]).status_code == 200
     assert c.get("/api/workbooks/old", headers=s["sam"]).status_code == 404
-    # A service account (a bot) is the service: it sees everything its scopes allow.
     request = type("R", (), {"state": type("S", (), {"actor": Actor("amy-bot", "bot")})()})()
     assert actor_of(request) is None
     assert [p["username"] for p in c.get("/api/people", headers=s["kim"]).json()] == [

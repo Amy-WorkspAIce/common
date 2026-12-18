@@ -27,10 +27,10 @@ from dataclasses import dataclass
 
 from fastapi import HTTPException, Request
 
-NEVER = "!never"  # keys, tokens, accounts: never for a service account
-PUBLIC = "!public"  # needs no key at all (health, sign-in); nothing to check
-ANY = "!any"  # any key or session, no scope needed (a bot asking what it may do)
-TOOLS = "!tools"  # the MCP endpoint: each tool call is checked by its own scope (``tools``)
+NEVER = "!never"
+PUBLIC = "!public"
+ANY = "!any"
+TOOLS = "!tools"
 
 
 @dataclass(frozen=True)
@@ -70,8 +70,6 @@ class ScopeMap:
             allowed = None if methods == "*" else {m.strip().upper() for m in methods.split(",")}
             self.rules.append((allowed, path, scope))
 
-    # -- the declared scopes --
-
     def ids(self) -> list[str]:
         return list(self.scopes)
 
@@ -87,8 +85,6 @@ class ScopeMap:
         for s in wanted:
             (have if s in self.scopes else unknown).append(s)
         return have, unknown
-
-    # -- routes --
 
     def scope_for(self, method: str, path: str) -> str | None:
         """The scope a route needs (by its path template), or None if no rule covers it."""
@@ -123,8 +119,6 @@ class ScopeMap:
         label = self.scopes[need].label
         return (f"This service account needs the {need} scope ({label}). Ask an admin to add "
                 "it in the hub (Settings, Service accounts).")  # fmt: skip
-
-    # -- MCP tools --
 
     def tool_scope(self, name: str) -> str | None:
         for pattern, scope in self.tools:

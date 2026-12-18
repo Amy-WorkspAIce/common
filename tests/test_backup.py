@@ -33,7 +33,7 @@ def make_data(d):
     (d / "files" / "a.txt").write_text("hello")
     (d / "models").mkdir()
     (d / "models" / "big.bin").write_bytes(b"0" * 1000)
-    return db  # left open, with WAL data not checkpointed
+    return db
 
 
 def test_backup_and_restore_round_trip(tmp_path):
@@ -45,7 +45,6 @@ def test_backup_and_restore_round_trip(tmp_path):
     assert {"data/app.db", "data/secrets/api_key", "data/files/a.txt", MANIFEST} <= names
     assert not any("models" in n or n.endswith("-wal") for n in names)
 
-    # The copy has the committed row even though it's still in the WAL file.
     db.execute("INSERT INTO t VALUES ('two')")
     db.commit()
     db.close()
@@ -59,9 +58,9 @@ def test_backup_and_restore_round_trip(tmp_path):
     assert not (data / "files" / "new.txt").exists()
     rows = sqlite3.connect(data / "app.db").execute("SELECT x FROM t").fetchall()
     assert rows == [("one",)]
-    assert (data / "models" / "big.bin").exists()  # excluded: untouched
-    assert (data / ".restore-previous" / "files" / "new.txt").exists()  # the old data is kept
-    assert apply_pending_restore(data) is None  # nothing pending any more
+    assert (data / "models" / "big.bin").exists()
+    assert (data / ".restore-previous" / "files" / "new.txt").exists()
+    assert apply_pending_restore(data) is None
     archive.unlink()
 
 

@@ -79,8 +79,6 @@ class HubAccounts:
         finally:
             conn.close()
 
-    # ---- the hub's side ----
-
     def put(self, account_id: str, name: str, key_hash: str, grants: dict) -> list[str]:
         """Add or update an account. Returns notes for the hub (scopes this app lacks)."""
         if not ACCOUNT_ID.match(account_id or ""):
@@ -91,7 +89,7 @@ class HubAccounts:
         grants = grants or {}
         if "scopes" in grants:
             have, unknown = self.scopes.known([str(s) for s in grants.get("scopes") or []])
-        else:  # a hub from before scopes: reading only
+        else:
             have, unknown = self.scopes.reads(), []
         with self._connect() as conn:
             conn.execute(
@@ -111,8 +109,6 @@ class HubAccounts:
                 "SELECT id, name, scopes, created_at, last_used_at FROM hub_accounts ORDER BY name"
             ).fetchall()
         return [dict(r) | {"scopes": json.loads(r["scopes"])} for r in rows]
-
-    # ---- requests ----
 
     def check(self, token: str) -> Actor | None:
         """The account a key belongs to, as a bot with its scopes; None if it isn't one."""

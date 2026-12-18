@@ -146,7 +146,6 @@ def _axes(ax, kind, labels, data, x_label, y_label) -> None:
             ax.scatter(xs, values, s=36, color=PALETTE[i], label=name, edgecolors=SURFACE,
                        linewidths=1)  # fmt: skip
 
-    # Category labels on the category axis; thin them out when they'd collide.
     step = max(1, math.ceil(n / 16))
     ticks = xs[::step]
     names = [labels[t] for t in ticks]

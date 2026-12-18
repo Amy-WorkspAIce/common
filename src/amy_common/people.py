@@ -25,7 +25,6 @@ class People:
                  session_prefix: str):  # fmt: skip
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        # Service keys aren't made here (HubAccounts has the hub's), so the prefix never matches.
         self.identity = Identity(self._connect, hub_secret, app_id, app_name, session_prefix,
                                  "\0no-keys\0")  # fmt: skip
 

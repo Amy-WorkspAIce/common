@@ -46,7 +46,6 @@ def test_hub_accounts(tmp_path):
     assert c.put("/api/service-accounts/hub/a2", json=body, headers=bot).status_code == 403
     assert c.get("/api/service-accounts/me", headers=bot).json()["scopes"] == ["files:read"]
     assert c.get("/api/scopes", headers=bot).json()[0]["id"] == "files:read"
-    # Older hubs send no scopes: reads only.
     body["grants"] = {}
     c.put("/api/service-accounts/hub/a1", json=body, headers=main)
     assert accounts.all()[0]["scopes"] == ["files:read"]

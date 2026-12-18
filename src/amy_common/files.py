@@ -33,7 +33,7 @@ class FileError(ValueError):
 
 
 class FileSource(Protocol):
-    app: str  # the app's name, e.g. "Docs"
+    app: str
 
     def items(self, folder: str | None, q: str, recent: bool, limit: int) -> list[dict]: ...
 
@@ -48,7 +48,6 @@ class FileSource(Protocol):
 
 class FileChange(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=200)
-    # The folder to move it to: an id, or "" for the top. Left out: it stays where it is.
     folder: str | None = Field(default=None, max_length=100)
 
 

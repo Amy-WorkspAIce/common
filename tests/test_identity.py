@@ -15,7 +15,7 @@ from amy_common.identity import (
     sign_token,
 )
 
-SECRET = "s3cret"  # noqa: S105 - a test secret
+SECRET = "s3cret"  # noqa: S105
 
 
 @pytest.fixture
@@ -49,7 +49,6 @@ def test_sign_in_and_owner(ident):
     assert ident.actor_for(session, "api") == actor
     assert ident.actor_for("api", "api") == SERVICE
     assert ident.me(SERVICE) == "alex"
-    # A second admin doesn't take over.
     _, _, claimed = ident.sign_in(token("sam", jti="j2"))
     assert not claimed and ident.owner() == "alex"
     ident.sign_out(session)
@@ -108,7 +107,6 @@ def test_hub_accounts(ident):
         ident.revoke_service_key("hub-a1")
     ident.remove_hub_account("a1")
     assert ident.service_key(key) is None
-    # A bot's name can't sign in as a person.
     ident.put_hub_account("a2", "robo", key_hash(key))
     with pytest.raises(AccessError, match="bot"):
         ident.sign_in(token("robo"))
@@ -141,13 +139,12 @@ def access_token(name="sam", role="member", aud="docs", life=300, kind="access",
 def test_access_tokens(ident):
     actor = ident.actor_for(access_token(), "api-key")
     assert actor == Actor("sam", "member")
-    again = ident.actor_for(access_token(), "api-key")  # reusable until it expires
+    again = ident.actor_for(access_token(), "api-key")
     assert again == actor and ident.is_user("sam")
     for bad in [access_token(aud="tasks"), access_token(life=-100), access_token(life=3600),
                 access_token(kind="sign-in"), access_token(secret="other"),  # noqa: S106
                 access_token(name="x")]:  # fmt: skip
         assert ident.actor_for(bad, "api-key") is None
-    # An access token can't start a session, and a sign-in token isn't an access token.
     with pytest.raises(AccessError):
         ident.sign_in(access_token())
     assert ident.actor_for(token(name="kim", jti="j9"), "api-key") is None

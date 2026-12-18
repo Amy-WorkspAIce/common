@@ -48,7 +48,7 @@ class AIClient:
 
     def _error(self, status: int, body: str) -> AIError:
         if status == 401:
-            owner = self.app + ("'" if self.app.endswith("s") else "'s")  # Docs' key, Tavern's key
+            owner = self.app + ("'" if self.app.endswith("s") else "'s")
             return AIError(f"The AI Platform rejected {owner} API key (AMY_AI_KEY).")
         if status == 404:
             return AIError(f"The AI Platform doesn't know that model. ({body[:200]})")
@@ -66,7 +66,6 @@ class AIClient:
             raise self._error(resp.status_code, resp.text)
         models = []
         for m in resp.json().get("data", []):
-            # Embedding models are listed as chat-capable by Ollama but can't chat.
             if m.get("capability", "chat") != "chat" or "embed" in m["id"].lower():
                 continue
             models.append(ChatModel(id=m["id"], tools=m.get("tools")))
@@ -76,10 +75,8 @@ class AIClient:
         self, model: str, messages: list[dict], **options: object
     ) -> AsyncIterator[tuple[str, str]]:
         self._check()
-        # Reasoning models think before every reply, which is slow and can use up the whole
-        # token budget before they write anything. In-app jobs don't need it.
         options.setdefault("reasoning_effort", "none")
-        options = {k: v for k, v in options.items() if v is not None}  # None: leave it out
+        options = {k: v for k, v in options.items() if v is not None}
         payload = {"model": model, "messages": messages, "stream": True, **options}
         try:
             async with self.client.stream(
@@ -90,7 +87,6 @@ class AIClient:
                 timeout=httpx.Timeout(30, read=600),
             ) as resp:
                 if resp.status_code in (400, 422) and "reasoning_effort" in payload:
-                    # A server that doesn't know the option: ask again without it.
                     options["reasoning_effort"] = None
                     async for item in self.stream_chat(model, messages, **options):
                         yield item

@@ -23,4 +23,5 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: ruff check .
       - run: ruff format --check .
+      - run: python scripts/no_comments.py
       - run: pytest -q

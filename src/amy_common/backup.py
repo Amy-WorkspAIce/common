@@ -48,9 +48,8 @@ PREVIOUS = ".restore-previous"
 MANIFEST = "amy-backup.json"
 SQLITE_HEADER = b"SQLite format 3\x00"
 SKIP_SUFFIXES = ("-wal", "-shm", "-journal")
-MAX_RESTORE = 20 << 30  # 20 GB
+MAX_RESTORE = 20 << 30
 
-# (relative path inside the zip, bytes or text)
 ExportFile = tuple[str, bytes | str]
 Exporter = Callable[[], Iterable[ExportFile]]
 
@@ -91,7 +90,6 @@ def snapshot(data_dir: Path, app: str, version: str, exclude: Iterable[str] = ()
                 continue
             source = path
             if _is_sqlite(path):
-                # A consistent copy, even while the app writes (WAL included).
                 source = Path(tmp) / f"db-{files}"
                 src = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
                 dst = sqlite3.connect(source)
@@ -190,7 +188,7 @@ def apply_pending_restore(data_dir: Path, exclude: Iterable[str] = ()) -> dict |
     (pending / MANIFEST).unlink()
     for entry in list(pending.iterdir()):
         target = data_dir / entry.name
-        if target.exists() and entry.is_dir():  # an excluded directory the backup also has
+        if target.exists() and entry.is_dir():
             shutil.copytree(entry, target, dirs_exist_ok=True)
             shutil.rmtree(entry)
         elif target.exists():
@@ -256,7 +254,7 @@ def sqlite_export(
             quoted = ", ".join(f'"{c}"' for c in keep)
             rows = [
                 {c: (v.hex() if isinstance(v, bytes) else v) for c, v in zip(keep, r, strict=True)}
-                for r in conn.execute(f'SELECT {quoted} FROM "{table}"')  # noqa: S608 - names from the schema
+                for r in conn.execute(f'SELECT {quoted} FROM "{table}"')  # noqa: S608
             ]
             yield f"{folder}/{table}.json", json.dumps(rows, indent=1, ensure_ascii=False)
     finally:

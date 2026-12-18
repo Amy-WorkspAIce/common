@@ -100,7 +100,7 @@ def test_complete_strips_thinking_and_retries_with_more_room():
     def handler(req: httpx.Request) -> httpx.Response:
         payload = json.loads(req.content)
         budgets.append(payload.get("max_tokens"))
-        if len(budgets) == 1:  # only thinks the first time
+        if len(budgets) == 1:
             return httpx.Response(200, content=sse(delta(reasoning="long thought")))
         return httpx.Response(200, content=sse(delta(content="<think>x</think>Answer")))
 

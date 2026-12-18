@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from amy_common.identity import sign_token
 from amy_common.people import People
 
-SECRET = "s3cret"  # noqa: S105 - a test secret
+SECRET = "s3cret"  # noqa: S105
 
 
 def test_people(tmp_path):
@@ -20,7 +20,7 @@ def test_people(tmp_path):
     r = c.post("/api/auth/hub", json={"token": t})
     assert r.status_code == 200 and r.json()["user"]["username"] == "sam"
     assert people.actor(r.json()["session"]).username == "sam"
-    assert c.post("/api/auth/hub", json={"token": t}).status_code == 401  # once
+    assert c.post("/api/auth/hub", json={"token": t}).status_code == 401
     access = sign_token(SECRET, {"kind": "access", "name": "kim", "aud": "sheets",
                                  "iat": int(now), "exp": int(now) + 300})  # fmt: skip
     assert people.actor(access).username == "kim"
