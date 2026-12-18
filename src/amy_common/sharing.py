@@ -30,7 +30,7 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS owners (
     item_type TEXT NOT NULL,
     item_id TEXT NOT NULL,
-    owner TEXT NOT NULL DEFAULT '',  -- '' is the install's owner
+    owner TEXT NOT NULL DEFAULT '',
     created_at REAL NOT NULL,
     PRIMARY KEY (item_type, item_id)
 );

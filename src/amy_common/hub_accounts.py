@@ -41,7 +41,7 @@ CREATE TABLE IF NOT EXISTS hub_accounts (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
     key_hash TEXT NOT NULL UNIQUE,
-    scopes TEXT NOT NULL,          -- JSON list
+    scopes TEXT NOT NULL,
     created_at REAL NOT NULL,
     last_used_at REAL
 );

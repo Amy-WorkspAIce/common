@@ -1,6 +1,6 @@
 [project]
 name = "amy-common"
-version = "0.8.1"
+version = "0.9.0"
 description = "Code the Amy-WorkspAIce apps share: AI Platform client, MCP server, charts, images, backups."
 license = "AGPL-3.0-or-later"
 readme = "README.md"

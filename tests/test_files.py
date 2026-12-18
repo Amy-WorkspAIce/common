@@ -47,3 +47,22 @@ def test_files_router():
     assert c.patch("/api/files/zz", json={"name": "x"}).status_code == 404
     assert c.patch("/api/files/a", json={}).status_code == 400
     assert c.delete("/api/files/a").status_code == 204
+
+
+class TextSource(Source):
+    def text(self, item_id):
+        if item_id not in self.data:
+            raise FileError("No such file.", 404)
+        return {**self.data[item_id], "text": "# Plan\n\nShip it."}
+
+
+def test_file_text():
+    app = FastAPI()
+    app.include_router(files_router(TextSource(), lambda: None))
+    c = TestClient(app)
+    got = c.get("/api/files/a/text").json()
+    assert got == {"id": "a", "name": "Plan", "updated_at": 2, "text": "# Plan\n\nShip it."}
+    assert c.get("/api/files/zz/text").status_code == 404
+    plain = FastAPI()
+    plain.include_router(files_router(Source(), lambda: None))
+    assert TestClient(plain).get("/api/files/a/text").status_code == 404

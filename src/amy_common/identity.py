@@ -49,7 +49,7 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
     username TEXT PRIMARY KEY COLLATE NOCASE,
     hub_id TEXT,
-    role TEXT NOT NULL DEFAULT 'member',   -- the hub role: admin or member; bot for keys
+    role TEXT NOT NULL DEFAULT 'member',
     first_seen REAL NOT NULL,
     last_seen REAL NOT NULL
 );
@@ -67,8 +67,8 @@ CREATE TABLE IF NOT EXISTS used_tokens (
 CREATE TABLE IF NOT EXISTS shares (
     item_type TEXT NOT NULL,
     item_id TEXT NOT NULL,
-    username TEXT NOT NULL COLLATE NOCASE, -- or * for everyone signed in
-    role TEXT NOT NULL,                    -- viewer or editor
+    username TEXT NOT NULL COLLATE NOCASE,
+    role TEXT NOT NULL,
     created_at REAL NOT NULL,
     created_by TEXT NOT NULL,
     PRIMARY KEY (item_type, item_id, username)
@@ -76,16 +76,16 @@ CREATE TABLE IF NOT EXISTS shares (
 CREATE INDEX IF NOT EXISTS shares_by_user ON shares(username, item_type);
 CREATE TABLE IF NOT EXISTS service_keys (
     id TEXT PRIMARY KEY,
-    name TEXT NOT NULL UNIQUE COLLATE NOCASE, -- the bot's username
+    name TEXT NOT NULL UNIQUE COLLATE NOCASE,
     key_hash TEXT NOT NULL,
-    hint TEXT NOT NULL,                    -- the key's last characters, to tell keys apart
+    hint TEXT NOT NULL,
     created_by TEXT NOT NULL,
     created_at REAL NOT NULL,
     last_used_at REAL
 );
 CREATE TABLE IF NOT EXISTS service_key_scopes (
-    key_id TEXT PRIMARY KEY,               -- service_keys.id
-    scopes TEXT NOT NULL                   -- JSON list (amy_common.scopes)
+    key_id TEXT PRIMARY KEY,
+    scopes TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS identity_meta (
     key TEXT PRIMARY KEY,
