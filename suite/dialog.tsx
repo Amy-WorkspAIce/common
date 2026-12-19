@@ -13,7 +13,7 @@ type Request = {
   ok: string;
   danger: boolean;
   cancel?: boolean;
-  input?: { label: string; value: string; multiline?: boolean; allowEmpty?: boolean };
+  input?: { label: string; value: string; multiline?: boolean; allowEmpty?: boolean; secret?: boolean };
   done: (value: string | boolean | null) => void;
 };
 
@@ -45,13 +45,14 @@ type PromptOptions = {
   text?: string;
   multiline?: boolean;
   allowEmpty?: boolean;
+  secret?: boolean;
 };
 
 /**
- * Ask for text (a line, or several with ``multiline``). Resolves the trimmed text, or null if
+ * Ask for text (a line, or several with ``multiline``; ``secret`` hides what's typed). Resolves the trimmed text, or null if
  * cancelled; an empty answer is null too unless ``allowEmpty``, which resolves "".
  */
-export function promptDialog({ title, label = "", value = "", ok = "Save", text, multiline, allowEmpty }: PromptOptions): Promise<string | null> {
+export function promptDialog({ title, label = "", value = "", ok = "Save", text, multiline, allowEmpty, secret }: PromptOptions): Promise<string | null> {
   return new Promise((resolve) => {
     if (!show) return resolve(null);
     show({
@@ -59,7 +60,7 @@ export function promptDialog({ title, label = "", value = "", ok = "Save", text,
       text,
       ok,
       danger: false,
-      input: { label, value, multiline, allowEmpty },
+      input: { label, value, multiline, allowEmpty, secret },
       done: (v) => resolve(typeof v === "string" && (v.trim() || allowEmpty) ? v.trim() : null),
     });
   });
@@ -119,7 +120,13 @@ export function DialogHost() {
             {current.input.multiline ? (
               <textarea autoFocus rows={8} value={value} onChange={(e) => setValue(e.target.value)} />
             ) : (
-              <input autoFocus value={value} onChange={(e) => setValue(e.target.value)} />
+              <input
+                autoFocus
+                type={current.input.secret ? "password" : "text"}
+                autoComplete={current.input.secret ? "new-password" : "off"}
+                value={value}
+                onChange={(e) => setValue(e.target.value)}
+              />
             )}
           </label>
         )}

@@ -10,7 +10,7 @@ instead of in every app's copy.
 | `amy_common.charts` | Charts drawn server-side as PNG (bar, horizontal/stacked bar, line, area, pie, scatter) in a colorblind-safe palette; refuses what wouldn't be readable, with advice. | Docs, Sheets, Slides |
 | `amy_common.images` | Image uploads stored as files with random names; only real PNG/JPEG/GIF/WebP (checked by decoding), big ones scaled down, SVG refused, unused ones pruned. | Docs, Slides |
 
-## Frontend: `@amy-workspaice/suite` (v0.11)
+## Frontend: `@amy-workspaice/suite` (v0.11, v0.12: `promptDialog` `secret`)
 
 The same repo is also an npm package with the frontend code every app shares (AMY-135), as
 TypeScript source that each app's Vite build compiles:
@@ -25,7 +25,7 @@ TypeScript source that each app's Vite build compiles:
 Apps pin a release in `frontend/package.json`, like the Python package:
 
 ```json
-"@amy-workspaice/suite": "https://github.com/Amy-WorkspAIce/common/archive/refs/tags/v0.11.0.tar.gz"
+"@amy-workspaice/suite": "https://github.com/Amy-WorkspAIce/common/archive/refs/tags/v0.12.0.tar.gz"
 ```
 
 CI type-checks it (`npx tsc -p .`) and runs the no-comments check.
