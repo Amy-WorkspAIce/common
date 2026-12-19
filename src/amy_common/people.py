@@ -6,11 +6,17 @@ reaches the browser, and Home can call the app as the person with an access toke
     people = People(data_dir / "accounts.db", settings.hub_secret, "sheets", "Sheets", "shs_")
     app.include_router(people.router())   # POST /api/auth/hub, POST /api/auth/sign-out
 
+``router(on_deleted=fn)`` also serves ``POST /api/auth/hub/account-deleted``: when the hub deletes
+an account it sends each app a signed event; the person's sessions and shares here end, then
+``fn(username)`` removes what the app keeps for them. Apps on ``Identity`` directly mount
+``account_events(identity, fn)`` instead.
+
 In the app's auth dependency, after the main key: ``people.actor(token)`` is the person (a
 session or an access token) or None.
 """
 
 import sqlite3
+from collections.abc import Callable
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -46,8 +52,9 @@ class People:
             return self.identity.session(token)
         return self.identity.access(token)
 
-    def router(self) -> APIRouter:
+    def router(self, on_deleted: Callable[[str], None] | None = None) -> APIRouter:
         r = APIRouter()
+        r.include_router(account_events(self.identity, on_deleted))
 
         class HubSignIn(BaseModel):
             token: str = Field(max_length=4000)
@@ -69,3 +76,29 @@ class People:
             return {"signed_out": True}
 
         return r
+
+
+class HubEvent(BaseModel):
+    token: str = Field(max_length=4000)
+
+
+def account_events(
+    identity: Identity, on_deleted: Callable[[str], None] | None = None
+) -> APIRouter:
+    """``POST /api/auth/hub/account-deleted {"token"}``: the hub deleted an account. The token is
+    signed with the app's hub secret (``kind: "account-deleted"``, single use)."""
+    r = APIRouter()
+
+    @r.post("/api/auth/hub/account-deleted")
+    async def account_deleted(body: HubEvent) -> dict:
+        try:
+            claims = identity.verify(body.token, kind="account-deleted")
+        except AccessError as exc:
+            raise HTTPException(exc.status, str(exc)) from exc
+        name = claims["name"]
+        identity.forget_person(name)
+        if on_deleted is not None:
+            on_deleted(name)
+        return {"forgotten": name}
+
+    return r

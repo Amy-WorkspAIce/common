@@ -241,8 +241,9 @@ class Identity:
         row = self._one("SELECT username, role FROM users WHERE username = ?", (name,))
         return Actor(row["username"], row["role"]) if row else None
 
-    def verify(self, token: str) -> dict:
-        """Check a hub sign-in token: signature, audience, expiry and single use."""
+    def verify(self, token: str, kind: str = "sign-in") -> dict:
+        """Check a hub token of ``kind`` (a sign-in link, or an event such as
+        ``account-deleted``): signature, audience, expiry and single use."""
         again = f"Open {self.app_name} from the hub again."
         if not self.secret:
             raise AccessError(
@@ -263,8 +264,13 @@ class Identity:
             raise AccessError(f"That sign-in link has expired. {again}", 401)
         if not USERNAME.match(str(claims.get("name") or "")):
             raise AccessError("That sign-in link has no valid account name.", 401)
-        if claims.get("kind", "sign-in") != "sign-in":
-            raise AccessError("That isn't a sign-in link.", 401)
+        if claims.get("kind", "sign-in") != kind:
+            raise AccessError(
+                "That isn't a sign-in link."
+                if kind == "sign-in"
+                else f"That isn't a {kind} event.",
+                401,
+            )
         jti = str(claims.get("jti") or "")
         if not jti:
             raise AccessError("That sign-in link isn't valid.", 401)
@@ -307,6 +313,14 @@ class Identity:
             self.set_meta("owner", name)
             claimed = True
         return session, Actor(name, role), claimed
+
+    def forget_person(self, name: str) -> None:
+        """The hub deleted this account: end their sessions and drop them and their shares here.
+        What they made is the app's to handle (``People.router(on_deleted=...)``)."""
+        with self.connect() as conn:
+            conn.execute("DELETE FROM sessions WHERE username = ?", (name,))
+            conn.execute("DELETE FROM shares WHERE username = ?", (name,))
+            conn.execute("DELETE FROM users WHERE username = ? AND role != 'bot'", (name,))
 
     def session(self, token: str) -> Actor | None:
         row = self._one(
