@@ -25,7 +25,7 @@ TypeScript source that each app's Vite build compiles:
 Apps pin a release in `frontend/package.json`, like the Python package:
 
 ```json
-"@amy-workspaice/suite": "https://github.com/Amy-WorkspAIce/common/archive/refs/tags/v0.12.0.tar.gz"
+"@amy-workspaice/suite": "https://github.com/Amy-WorkspAIce/common/archive/refs/tags/v0.12.1.tar.gz"
 ```
 
 CI type-checks it (`npx tsc -p .`) and runs the no-comments check.

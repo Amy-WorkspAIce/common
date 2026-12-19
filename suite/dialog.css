@@ -12,7 +12,17 @@
 .app-dialog h2 { margin: 0; font-size: 1.1rem; }
 .app-dialog p { margin: 0; white-space: pre-line; }
 .app-dialog label { display: flex; flex-direction: column; gap: 4px; }
-.app-dialog input, .app-dialog textarea { width: 100%; box-sizing: border-box; }
+.app-dialog input, .app-dialog textarea {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  color: inherit;
+  background: var(--surface-2, var(--night-200, rgb(255 255 255 / 0.06)));
+  border: 1px solid var(--border, var(--line-strong, rgb(255 255 255 / 0.2)));
+  border-radius: 6px;
+  padding: 8px 10px;
+}
+.app-dialog input:focus, .app-dialog textarea:focus { outline: 2px solid var(--accent, var(--magenta, #e0218a)); outline-offset: 1px; }
 .app-dialog:has(textarea) { width: min(560px, calc(100vw - 32px)); }
 .app-dialog-buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 button.danger-button { background: var(--danger, var(--error)); color: #fff; border-color: transparent; }

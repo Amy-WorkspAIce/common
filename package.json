@@ -1,6 +1,6 @@
 {
   "name": "@amy-workspaice/suite",
-  "version": "0.12.0",
+  "version": "0.12.1",
   "description": "Frontend code the Amy-WorkspAIce apps share: suite theme, drag and drop, sharing, in-app dialogs.",
   "license": "AGPL-3.0-or-later",
   "type": "module",
