@@ -1,0 +1,28 @@
+{
+  "name": "@amy-workspaice/suite",
+  "version": "0.11.0",
+  "description": "Frontend code the Amy-WorkspAIce apps share: suite theme, drag and drop, sharing, in-app dialogs.",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "files": [
+    "suite"
+  ],
+  "exports": {
+    "./theme": "./suite/theme.tsx",
+    "./drag": "./suite/drag.ts",
+    "./share": "./suite/share.tsx",
+    "./dialog": "./suite/dialog.tsx",
+    "./dialog.css": "./suite/dialog.css"
+  },
+  "sideEffects": [
+    "*.css"
+  ],
+  "peerDependencies": {
+    "react": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "react": "^19.0.0",
+    "typescript": "^5.6.0"
+  }
+}
