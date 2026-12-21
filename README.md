@@ -9,8 +9,9 @@ instead of in every app's copy.
 | `amy_common.mcp` | A small MCP server: tools over the Streamable HTTP transport, single JSON responses, no sessions, cross-origin requests refused. The app checks its API key before handing the request over. | Docs, Sheets, Slides, Tasks |
 | `amy_common.charts` | Charts drawn server-side as PNG (bar, horizontal/stacked bar, line, area, pie, scatter) in a colorblind-safe palette; refuses what wouldn't be readable, with advice. | Docs, Sheets, Slides |
 | `amy_common.images` | Image uploads stored as files with random names; only real PNG/JPEG/GIF/WebP (checked by decoding), big ones scaled down, SVG refused, unused ones pruned. | Docs, Slides |
+| `amy_common.diagrams` | Mermaid diagram source checked before Amy's `add_diagram` tools save it (`check` refuses a source that names no diagram type, `fence` makes a ```` ```mermaid ```` block); the browser draws them (v0.15). | Docs, Slides |
 
-## Frontend: `@amy-workspaice/suite` (v0.11, v0.12: `promptDialog` `secret`)
+## Frontend: `@amy-workspaice/suite` (v0.11, v0.12: `promptDialog` `secret`, v0.15.1: code and diagrams)
 
 The same repo is also an npm package with the frontend code every app shares (AMY-135), as
 TypeScript source that each app's Vite build compiles:
@@ -21,11 +22,13 @@ TypeScript source that each app's Vite build compiles:
 | `@amy-workspaice/suite/dialog` | In-app dialogs instead of the browser's: `confirmDialog`, `promptDialog`, `alertDialog`; render `<DialogHost />` once in App. Brings its own CSS. |
 | `@amy-workspaice/suite/drag` | Pointer-event drag and drop that works on phones (`useDrag`, `data-drop` targets). |
 | `@amy-workspaice/suite/share` | The Share button and dialog for `amy_common.sharing` routes. |
+| `@amy-workspaice/suite/code` | Code blocks (AMY-187): `highlight` (a small set of languages), `<CodeBlock code language>` for React renderers, `enhance(element)` for HTML already on the page, `languageOf`, `CODE_LANGUAGES`. A `mermaid` block is drawn as a diagram. Brings its own CSS. |
+| `@amy-workspaice/suite/diagram` | Mermaid diagrams, loaded only when a page has one: `<Diagram source>`, `drawInto(element, source)`, `renderDiagram`. A diagram that doesn't parse shows its source and the error. |
 
 Apps pin a release in `frontend/package.json`, like the Python package:
 
 ```json
-"@amy-workspaice/suite": "https://github.com/Amy-WorkspAIce/common/archive/refs/tags/v0.13.1.tar.gz"
+"@amy-workspaice/suite": "https://github.com/Amy-WorkspAIce/common/archive/refs/tags/v0.15.1.tar.gz"
 ```
 
 CI type-checks it (`npx tsc -p .`) and runs the no-comments check.

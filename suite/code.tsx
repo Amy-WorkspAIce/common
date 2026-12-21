@@ -24,19 +24,21 @@ import { useMemo } from "react";
 import { Diagram, drawInto, isDiagram } from "./diagram";
 import "./code.css";
 
-const REGISTERED: Record<string, Parameters<typeof hljs.registerLanguage>[1]> = {
+/** The highlight.js grammars the suite registers, by name (for editors that bring lowlight). */
+export const HIGHLIGHT_LANGUAGES: Record<string, Parameters<typeof hljs.registerLanguage>[1]> = {
   bash, css, diff, go, java, javascript, json, markdown, python, rust, sql, typescript, xml, yaml,
 };
-for (const [name, lang] of Object.entries(REGISTERED)) hljs.registerLanguage(name, lang);
+for (const [name, lang] of Object.entries(HIGHLIGHT_LANGUAGES)) hljs.registerLanguage(name, lang);
 
-const ALIASES: Record<string, string> = {
+/** Other names people give those languages (``ts``, ``py``, ``sh``...), to the registered name. */
+export const LANGUAGE_ALIASES: Record<string, string> = {
   sh: "bash", shell: "bash", zsh: "bash", console: "bash", js: "javascript", jsx: "javascript",
   mjs: "javascript", ts: "typescript", tsx: "typescript", py: "python", html: "xml", svg: "xml",
   yml: "yaml", md: "markdown", rs: "rust", golang: "go", patch: "diff", jsonc: "json",
 };
 
 /** The languages a code block can be marked with, for pickers: highlighted ones and diagrams. */
-export const CODE_LANGUAGES = ["mermaid", ...Object.keys(REGISTERED), "plaintext"];
+export const CODE_LANGUAGES = ["mermaid", ...Object.keys(HIGHLIGHT_LANGUAGES), "plaintext"];
 
 /** The language named by a ``language-xxx`` (or ``lang-xxx``) class, or "". */
 export function languageOf(className: string | null | undefined): string {
@@ -46,7 +48,7 @@ export function languageOf(className: string | null | undefined): string {
 
 /** Highlighted HTML for ``code`` in ``language``, or null when the language isn't known. */
 export function highlight(code: string, language: string): string | null {
-  const name = ALIASES[language.toLowerCase()] ?? language.toLowerCase();
+  const name = LANGUAGE_ALIASES[language.toLowerCase()] ?? language.toLowerCase();
   if (!name || !hljs.getLanguage(name)) return null;
   return hljs.highlight(code, { language: name, ignoreIllegals: true }).value;
 }
