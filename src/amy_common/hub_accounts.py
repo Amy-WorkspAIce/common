@@ -45,6 +45,10 @@ CREATE TABLE IF NOT EXISTS hub_accounts (
     created_at REAL NOT NULL,
     last_used_at REAL
 );
+CREATE TABLE IF NOT EXISTS hub_sponsors (
+    name TEXT PRIMARY KEY COLLATE NOCASE,
+    sponsor TEXT NOT NULL
+);
 """
 
 
@@ -52,6 +56,7 @@ class HubAccount(BaseModel):
     name: str = Field(min_length=1, max_length=60)
     key_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
     grants: dict = Field(default_factory=dict)
+    sponsor: str | None = Field(default=None, max_length=60)
 
 
 class HubAccounts:
@@ -79,8 +84,11 @@ class HubAccounts:
         finally:
             conn.close()
 
-    def put(self, account_id: str, name: str, key_hash: str, grants: dict) -> list[str]:
-        """Add or update an account. Returns notes for the hub (scopes this app lacks)."""
+    def put(
+        self, account_id: str, name: str, key_hash: str, grants: dict, sponsor: str | None = None
+    ) -> list[str]:
+        """Add or update an account. ``sponsor`` is the hub person it works for (AMY-183).
+        Returns notes for the hub (scopes this app lacks)."""
         if not ACCOUNT_ID.match(account_id or ""):
             raise ValueError("Bad account id.")
         if not HEX64.match(key_hash or ""):
@@ -97,7 +105,21 @@ class HubAccounts:
                 "SET name = excluded.name, key_hash = excluded.key_hash, scopes = excluded.scopes",
                 (account_id, name, key_hash, json.dumps(sorted(set(have))), time.time()),
             )
+            if sponsor:
+                conn.execute(
+                    "INSERT INTO hub_sponsors VALUES (?, ?) ON CONFLICT(name) "
+                    "DO UPDATE SET sponsor = excluded.sponsor",
+                    (name, sponsor.strip()[:60]),
+                )
         return [f"{self.app_name} has no scope {s}" for s in unknown]
+
+    def sponsor_of(self, name: str) -> str | None:
+        """The hub person this account works for, if the hub said."""
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT sponsor FROM hub_sponsors WHERE name = ?", (name,)
+            ).fetchone()
+        return row["sponsor"] if row else None
 
     def remove(self, account_id: str) -> bool:
         with self._connect() as conn:
@@ -155,7 +177,7 @@ class HubAccounts:
         async def put_account(request: Request, account_id: str, body: HubAccount) -> dict:
             hub_only(request)
             try:
-                notes = self.put(account_id, body.name, body.key_hash, body.grants)
+                notes = self.put(account_id, body.name, body.key_hash, body.grants, body.sponsor)
             except ValueError as exc:
                 raise HTTPException(400, str(exc)) from exc
             return {"ok": True, "notes": notes}

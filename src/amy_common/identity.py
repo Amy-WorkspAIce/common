@@ -12,6 +12,12 @@ it (signature, audience, expiry, single use) and starts a session of the app's o
 service accounts (``amy_`` keys, only their hash is stored). What they may use is given to them
 as shares, like a person.
 
+**Bot grants** (AMY-182, AMY-183): a hub service account's grant can name items by key (Tasks
+projects, Docs spaces) even before they exist, and the hub says who sponsors the account (the
+admin who made or approved it). A bot may create a named item only if its grant names it
+(``bot_may_create``), and what a bot creates is shared with its sponsor as editor
+(``share_bot_made``), so nothing a bot makes is invisible to the person it works for.
+
 **Access tokens** (ADR-0017): Home calls an app's API for a person with a 5-minute token the
 hub signs with the app's secret (``kind: "access"``). It can be used until it expires, starts
 no session, and acts exactly as that person.
@@ -86,6 +92,12 @@ CREATE TABLE IF NOT EXISTS service_keys (
 CREATE TABLE IF NOT EXISTS service_key_scopes (
     key_id TEXT PRIMARY KEY,
     scopes TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS bot_grants (
+    name TEXT PRIMARY KEY COLLATE NOCASE,
+    sponsor TEXT,
+    items TEXT NOT NULL DEFAULT '[]',
+    role TEXT NOT NULL DEFAULT 'viewer'
 );
 CREATE TABLE IF NOT EXISTS identity_meta (
     key TEXT PRIMARY KEY,
@@ -513,7 +525,68 @@ class Identity:
             conn.execute("DELETE FROM service_keys WHERE id = ?", (key_id,))
             conn.execute("DELETE FROM service_key_scopes WHERE key_id = ?", (key_id,))
             conn.execute("DELETE FROM shares WHERE username = ?", (row["name"],))
+            conn.execute("DELETE FROM bot_grants WHERE name = ?", (row["name"],))
             conn.execute("DELETE FROM users WHERE username = ? AND role = 'bot'", (row["name"],))
+
+    def set_bot_grant(
+        self, name: str, items: list[str] | None, role: str, sponsor: str | None
+    ) -> None:
+        """What the hub granted a bot: item keys (None keeps the ones it had), the role on
+        them, and its sponsor (None keeps the one it had)."""
+        old = self.bot_grant(name) or {"items": [], "sponsor": None}
+        keys = old["items"] if items is None else sorted({str(k).strip().upper() for k in items})
+        with self.connect() as conn:
+            conn.execute(
+                "INSERT INTO bot_grants VALUES (?, ?, ?, ?) ON CONFLICT(name) DO UPDATE SET "
+                "sponsor = excluded.sponsor, items = excluded.items, role = excluded.role",
+                (name, sponsor or old["sponsor"], json.dumps([k for k in keys if k]), role),
+            )
+
+    def bot_grant(self, name: str) -> dict | None:
+        row = self._one("SELECT * FROM bot_grants WHERE name = ?", (name,))
+        return row and row | {"items": json.loads(row["items"])}
+
+    def sponsor_of(self, name: str) -> str | None:
+        """The person a bot works for: its hub sponsor if known, else the install's owner."""
+        grant = self.bot_grant(name) or {}
+        sponsor = grant.get("sponsor")
+        return sponsor if sponsor and not self.same(sponsor, name) else self.owner()
+
+    def bots_granted(self, key: str) -> list[tuple[str, str]]:
+        """Bots whose grant names this key: [(name, role)]."""
+        key = (key or "").strip().upper()
+        return [
+            (r["name"], r["role"])
+            for r in self._rows("SELECT * FROM bot_grants")
+            if key in json.loads(r["items"])
+        ]
+
+    def bot_may_create(self, actor: Actor, key: str, noun: str) -> None:
+        """Refuse (403) a bot creating a named item its grant doesn't name."""
+        if not actor.bot:
+            return
+        key = (key or "").strip().upper()
+        if key in ((self.bot_grant(actor.username) or {}).get("items") or []):
+            return
+        raise AccessError(
+            f"{actor.username} can't make {noun} {key}: its {self.app_name} grant doesn't name "
+            f"it. Ask an admin to add {key} to its {self.app_name} grant in the hub (Service "
+            f"accounts), e.g. {self.app_id}:{key}:editor.",
+            403,
+        )
+
+    def share_bot_made(
+        self, item_type: str, item_id: str, actor: Actor, owner: str | None = None
+    ) -> str | None:
+        """Share something a bot made with the person it works for, as editor. Returns who
+        it was shared with (None for people, or when there is nobody to share with)."""
+        if not actor.bot:
+            return None
+        sponsor = self.sponsor_of(actor.username)
+        if not sponsor or self.same(sponsor, owner or actor.username):
+            return None
+        self.set_share(item_type, item_id, sponsor, "editor", actor.username, owner=owner)
+        return sponsor
 
     def remove_hub_account(self, hub_id: str) -> None:
         if self._one("SELECT 1 AS x FROM service_keys WHERE id = ?", (f"hub-{hub_id}",)):

@@ -91,6 +91,22 @@ class Sharing:
                 (self.kind, item_id, owner, time.time()),
             )
 
+    def claim_request(self, item_id: str, request: Request) -> str | None:
+        """``claim`` for whoever made the request; what a hub service account makes is also
+        shared with the person it works for (its sponsor), as editor (AMY-183). Returns who
+        that was (the install's owner already sees what the service makes), else None."""
+        self.claim(item_id, actor_of(request))
+        actor = getattr(request.state, "actor", None)
+        if actor is None or not actor.bot:
+            return None
+        accounts = getattr(request.app.state, "hub_accounts", None)
+        owner = self.id.owner()
+        sponsor = (accounts.sponsor_of(actor.username) if accounts is not None else None) or owner
+        if sponsor and not self.id.same(sponsor, owner):
+            self.id.set_share(self.kind, item_id, sponsor, "editor", by=actor.username,
+                              owner=owner)  # fmt: skip
+        return sponsor
+
     def forget(self, item_id: str) -> None:
         """The document is gone for good."""
         with self.id.connect() as conn:

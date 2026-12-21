@@ -148,3 +148,34 @@ def test_access_tokens(ident):
     with pytest.raises(AccessError):
         ident.sign_in(access_token())
     assert ident.actor_for(token(name="kim", jti="j9"), "api-key") is None
+
+
+def test_bot_creates_only_what_its_grant_names_amy_182(ident):
+    key = "amy_" + "k" * 40
+    ident.put_hub_account("a1", "storybook", key_hash(key))
+    bot = Actor("storybook", "bot")
+    with pytest.raises(AccessError) as err:
+        ident.bot_may_create(bot, "SBE", "space")
+    assert err.value.status == 403
+    assert "docs:SBE:editor" in str(err.value)
+    ident.set_bot_grant("storybook", ["sbe"], "editor", "alex")
+    ident.bot_may_create(bot, "SBE", "space")
+    ident.bot_may_create(Actor("alex", "admin"), "ANY", "space")
+    assert ident.bots_granted("sbe") == [("storybook", "editor")]
+    ident.set_bot_grant("storybook", None, "editor", None)
+    assert ident.bot_grant("storybook")["items"] == ["SBE"]
+    assert ident.bot_grant("storybook")["sponsor"] == "alex"
+
+
+def test_what_a_bot_makes_is_shared_with_its_sponsor_amy_183(ident):
+    ident.sign_in(token("owner1"))
+    key = "amy_" + "k" * 40
+    ident.put_hub_account("a1", "storybook", key_hash(key))
+    bot = Actor("storybook", "bot")
+    assert ident.share_bot_made("space", "s1", bot) == "owner1"
+    ident.set_bot_grant("storybook", ["SBE"], "editor", "alex")
+    assert ident.share_bot_made("space", "s2", bot) == "alex"
+    assert ident.shared_role("space", "s2", "alex") == "editor"
+    assert ident.share_bot_made("space", "s3", Actor("alex", "admin")) is None
+    ident.remove_hub_account("a1")
+    assert ident.bot_grant("storybook") is None

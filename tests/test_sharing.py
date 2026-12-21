@@ -108,3 +108,31 @@ def test_sharing(tmp_path, monkeypatch):
         "kim",
         "sam",
     ]
+
+
+def test_what_a_hub_service_account_makes_is_shared_with_its_sponsor_amy_183(tmp_path):
+    from amy_common.hub_accounts import HubAccounts
+    from amy_common.scopes import ScopeMap
+
+    c, s = make(tmp_path)
+    people = People(tmp_path / "a.db", SECRET, "sheets", "Sheets", "shs_")
+    sharing = Sharing(people, "workbook", "workbook", param="wb_id")
+    accounts = HubAccounts(tmp_path / "sa.db", "Sheets", ScopeMap([], []))
+    accounts.put("a1", "storybook", "a" * 64, {}, sponsor="sam")
+    assert accounts.sponsor_of("storybook") == "sam"
+
+    class State:
+        actor = Actor("storybook", "bot")
+
+    class App:
+        state = type("S", (), {"hub_accounts": accounts})
+
+    request = type("R", (), {"state": State, "app": App})
+    assert sharing.claim_request("wb1", request) == "sam"
+    assert sharing.role("wb1", Actor("sam", "member")) == "editor"
+    assert sharing.role("wb1", Actor("alex", "admin")) == "owner"
+    accounts.put("a2", "other", "b" * 64, {})
+    State.actor = Actor("other", "bot")
+    assert sharing.claim_request("wb2", request) == "alex"
+    State.actor = Actor("sam", "member")
+    assert sharing.claim_request("wb3", request) is None
