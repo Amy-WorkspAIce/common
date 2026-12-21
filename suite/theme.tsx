@@ -34,9 +34,7 @@ function write(key: string, value: string | null): void {
   try {
     if (value === null) localStorage.removeItem(key);
     else localStorage.setItem(key, value);
-  } catch {
-    /* private mode: the theme just isn't remembered */
-  }
+  } catch {}
 }
 
 /** Only a hub on this machine (same host name, other port) is trusted: a link can't point an
@@ -46,9 +44,7 @@ function sameMachine(value: string | null): string | null {
   try {
     const url = new URL(value);
     if ((url.protocol === "http:" || url.protocol === "https:") && url.hostname === location.hostname) return url.origin;
-  } catch {
-    /* not a URL */
-  }
+  } catch {}
   return null;
 }
 

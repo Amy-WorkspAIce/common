@@ -36,3 +36,4 @@ jobs:
       - run: npm ci
       - run: npx tsc -p .
       - run: node scripts/no-comments.mjs
+      - run: node scripts/no-comments.test.mjs
