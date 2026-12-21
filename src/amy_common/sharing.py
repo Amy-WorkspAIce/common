@@ -50,6 +50,7 @@ class Sharing:
         self.kind = kind
         self.noun = noun
         self.param = param
+        self.accounts = None
         with self.id.connect() as conn:
             conn.executescript(SCHEMA)
 
@@ -92,16 +93,22 @@ class Sharing:
             )
 
     def claim_request(self, item_id: str, request: Request) -> str | None:
-        """``claim`` for whoever made the request; what a hub service account makes is also
-        shared with the person it works for (its sponsor), as editor (AMY-183). Returns who
-        that was (the install's owner already sees what the service makes), else None."""
-        self.claim(item_id, actor_of(request))
-        actor = getattr(request.state, "actor", None)
-        if actor is None or not actor.bot:
+        """``claim_made`` for whoever made the request."""
+        if self.accounts is None:
+            self.accounts = getattr(request.app.state, "hub_accounts", None)
+        return self.claim_made(item_id, getattr(request.state, "actor", None))
+
+    def claim_made(self, item_id: str, actor: Actor | None) -> str | None:
+        """``claim`` a new document; what a hub service account makes is also shared with the
+        person it works for (its sponsor, from ``self.accounts``), as editor (AMY-183). Returns
+        who that was (the install's owner already sees what the service makes), else None."""
+        bot = actor is not None and actor.bot
+        self.claim(item_id, None if bot or (actor and actor.service) else actor)
+        if not bot:
             return None
-        accounts = getattr(request.app.state, "hub_accounts", None)
         owner = self.id.owner()
-        sponsor = (accounts.sponsor_of(actor.username) if accounts is not None else None) or owner
+        found = self.accounts.sponsor_of(actor.username) if self.accounts is not None else None
+        sponsor = found or owner
         if sponsor and not self.id.same(sponsor, owner):
             self.id.set_share(self.kind, item_id, sponsor, "editor", by=actor.username,
                               owner=owner)  # fmt: skip

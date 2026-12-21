@@ -28,7 +28,7 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
-from amy_common.identity import Actor
+from amy_common.identity import Actor, use
 from amy_common.scopes import ANY, NEVER, ScopeMap
 
 ACCOUNT_ID = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
@@ -161,6 +161,7 @@ class HubAccounts:
                                 headers={"WWW-Authenticate": "Bearer"})  # fmt: skip
         request.state.actor = actor
         request.state.scopes = actor.scopes
+        use(actor)
         self.scopes.check(request)
         return actor
 

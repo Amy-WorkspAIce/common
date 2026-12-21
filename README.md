@@ -25,7 +25,7 @@ TypeScript source that each app's Vite build compiles:
 Apps pin a release in `frontend/package.json`, like the Python package:
 
 ```json
-"@amy-workspaice/suite": "https://github.com/Amy-WorkspAIce/common/archive/refs/tags/v0.13.0.tar.gz"
+"@amy-workspaice/suite": "https://github.com/Amy-WorkspAIce/common/archive/refs/tags/v0.13.1.tar.gz"
 ```
 
 CI type-checks it (`npx tsc -p .`) and runs the no-comments check.
@@ -53,7 +53,7 @@ Extras: `charts` (matplotlib), `images` (Pillow). `ai`, `mcp` and `backup` need 
 
 `hub_accounts` (v0.5): hub service accounts for apps without accounts of their own (Sheets, Slides, Tavern). `HubAccounts(path, app_name, scopes)` keeps what the hub pushes (`PUT /api/service-accounts/hub/<id>` with a key hash and `grants.scopes`) in a database of its own, so exports never carry it; `authorize(request, token)` lets a key through with only its scopes; `router(dependency)` adds the hub's routes plus `GET /api/service-accounts/me` and `GET /api/scopes`. Add `HubAccounts.RULES` to the app's scope rules.
 
-**Bots work for someone** (v0.13, AMY-182/183): the hub now sends each service account's `sponsor` (the admin who made or approved it). In apps with accounts, `Identity.set_bot_grant(name, keys, role, sponsor)` keeps the item keys a grant names, even before they exist; `bot_may_create(actor, key, noun)` refuses (403, naming the grant to add) a bot making a project or space its grant doesn't name; `share_bot_made(item_type, id, actor)` shares what a bot made with its sponsor as editor (the install's owner if none). For Sheets and Slides, `HubAccounts` keeps the sponsor and `Sharing.claim_request(id, request)` does the same sharing.
+**Bots work for someone** (v0.13, AMY-182/183): the hub now sends each service account's `sponsor` (the admin who made or approved it). In apps with accounts, `Identity.set_bot_grant(name, keys, role, sponsor)` keeps the item keys a grant names, even before they exist; `bot_may_create(actor, key, noun)` refuses (403, naming the grant to add) a bot making a project or space its grant doesn't name; `share_bot_made(item_type, id, actor)` shares what a bot made with its sponsor as editor (the install's owner if none). For Sheets and Slides, `HubAccounts` keeps the sponsor and `Sharing.claim_made(id, actor)` (or `claim_request(id, request)`) does the same sharing; since v0.13.1 a hub service account is also the current actor, so MCP tools can tell it apart from the app key.
 
 `files` (v0.6): the files API every document app serves for Home (ADR-0017): `files_router(source, dependency)` mounts `GET /api/files` (folder, search words, recent), `PATCH /api/files/{id}` (rename, move) and `DELETE /api/files/{id}`; the app's `FileSource` answers only with what the request's person may see. Also in v0.6, `Identity` accepts the hub's 5-minute **access tokens** (`kind: "access"`), so Home can call an app as the signed-in person. In v0.9, `GET /api/files/{id}/text` gives an item's content as text for sources with a `text(item_id)` method (Brain reads the other apps through it).
 
