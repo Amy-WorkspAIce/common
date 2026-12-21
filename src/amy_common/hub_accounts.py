@@ -29,7 +29,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from amy_common.identity import Actor, use
-from amy_common.scopes import ANY, NEVER, ScopeMap
+from amy_common.scopes import ANY, NEVER, OLD_GRANT, ScopeMap
 
 ACCOUNT_ID = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
@@ -98,7 +98,7 @@ class HubAccounts:
         if "scopes" in grants:
             have, unknown = self.scopes.known([str(s) for s in grants.get("scopes") or []])
         else:
-            have, unknown = self.scopes.reads(), []
+            have, unknown = [OLD_GRANT], []
         with self._connect() as conn:
             conn.execute(
                 "INSERT INTO hub_accounts VALUES (?, ?, ?, ?, ?, NULL) ON CONFLICT(id) DO UPDATE "
@@ -111,7 +111,11 @@ class HubAccounts:
                     "DO UPDATE SET sponsor = excluded.sponsor",
                     (name, sponsor.strip()[:60]),
                 )
-        return [f"{self.app_name} has no scope {s}" for s in unknown]
+        notes = [f"{self.app_name} has no scope {s}" for s in unknown]
+        if OLD_GRANT in have:
+            notes.append(f"{self.app_name}: the grant has no scopes, so it may do nothing; "
+                         "update the Admin Dashboard")  # fmt: skip
+        return notes
 
     def sponsor_of(self, name: str) -> str | None:
         """The hub person this account works for, if the hub said."""

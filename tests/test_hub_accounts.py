@@ -47,8 +47,11 @@ def test_hub_accounts(tmp_path):
     assert c.get("/api/service-accounts/me", headers=bot).json()["scopes"] == ["files:read"]
     assert c.get("/api/scopes", headers=bot).json()[0]["id"] == "files:read"
     body["grants"] = {}
-    c.put("/api/service-accounts/hub/a1", json=body, headers=main)
-    assert accounts.all()[0]["scopes"] == ["files:read"]
+    r = c.put("/api/service-accounts/hub/a1", json=body, headers=main)
+    assert "update the Admin Dashboard" in r.json()["notes"][0]
+    assert accounts.all()[0]["scopes"] == ["!old-grant"]
+    r = c.get("/api/files", headers=bot)
+    assert r.status_code == 403 and "AMY-129" in r.json()["detail"]
     assert c.delete("/api/service-accounts/hub/a1", headers=main).status_code == 204
     assert c.get("/api/files", headers=bot).status_code == 401
     assert SCOPES.uncovered(c.app) == []

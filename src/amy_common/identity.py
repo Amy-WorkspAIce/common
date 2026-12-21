@@ -412,11 +412,10 @@ class Identity:
                 conn.execute(
                     "UPDATE service_keys SET last_used_at = ? WHERE id = ?", (now, row["id"])
                 )
-        scopes = frozenset(json.loads(row["scopes"])) if row["scopes"] is not None else None
-        return Actor(row["name"], "bot", scopes)
+        return Actor(row["name"], "bot", frozenset(json.loads(row["scopes"] or "[]")))
 
     def scopes_of(self, key_id: str) -> list[str] | None:
-        """A service key's scopes, or None if it has no list (no limit beyond its shares)."""
+        """A service key's scopes, or None if it has no list yet (it may then do nothing)."""
         row = self._one("SELECT scopes FROM service_key_scopes WHERE key_id = ?", (key_id,))
         return json.loads(row["scopes"]) if row else None
 

@@ -61,6 +61,8 @@ Extras: `charts` (matplotlib), `images` (Pillow). `ai`, `mcp` and `backup` need 
 
 `sharing` (v0.8): owners and sharing for documents that stand alone (Sheets workbooks, Slides decks), with Docs' rules: `Sharing(people, kind, noun, param)`. A new document belongs to whoever made it (`claim`); the owner shares it as viewer or editor, or gives it away. `adopt(ids)` gives documents from before accounts to the install's owner, shared with everyone as editor. `Depends(sharing.guard())` on the app's router checks every route with the id in its path (viewer to read, editor otherwise); `visible(actor)` filters lists; `sharing.router(dep)` adds `GET /api/people` and `GET/PUT/DELETE /api/shares/{id}`, `PUT /api/shares/{id}/owner`. The app's key and service accounts are the service and see everything.
 
+**No scopes means nothing** (v0.14, AMY-129): a service account may only do what its scopes list. A grant the hub sends without `scopes` (an Admin Dashboard from before scopes) is stored as `OLD_GRANT`, and every request and tool call from it gets a 403 telling the admin to update the Admin Dashboard; a service key with no scopes list may do nothing. `Scope.admin` (ids ending in `:admin`, e.g. `projects:admin`) is in the manifest, and `ScopeMap.for_role(role)` gives a role-only grant least privilege: a viewer reads, an editor reads and writes, never admin.
+
 ## Changing it
 
 1. Change it here, with tests (`pip install -e ".[dev]"`, then `ruff check .`, `ruff format --check .`, `pytest -q`).

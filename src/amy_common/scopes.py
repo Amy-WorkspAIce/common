@@ -31,6 +31,12 @@ NEVER = "!never"
 PUBLIC = "!public"
 ANY = "!any"
 TOOLS = "!tools"
+OLD_GRANT = "!old-grant"
+OLD_GRANT_REFUSAL = (
+    "This service account's grant came from an Admin Dashboard too old to send scopes, so it "
+    "may do nothing here (AMY-129). Ask an admin to update the Admin Dashboard and check the "
+    "account's scopes in Settings, Service accounts."
+)
 
 
 @dataclass(frozen=True)
@@ -43,9 +49,15 @@ class Scope:
     def write(self) -> bool:
         return not self.id.endswith(":read")
 
+    @property
+    def admin(self) -> bool:
+        """Managing the app's containers, sharing or settings (``projects:admin``): never given
+        by default, only ticked on purpose (AMY-129)."""
+        return self.id.endswith(":admin")
+
     def manifest(self) -> dict:
         return {"id": self.id, "label": self.label, "description": self.description,
-                "write": self.write}  # fmt: skip
+                "write": self.write, "admin": self.admin}  # fmt: skip
 
 
 class ScopeMap:
@@ -76,6 +88,13 @@ class ScopeMap:
     def reads(self) -> list[str]:
         return [s for s, v in self.scopes.items() if not v.write]
 
+    def for_role(self, role: str | None) -> list[str]:
+        """Least privilege for a role-only grant (AMY-129): a viewer reads, an editor reads and
+        writes; admin scopes are never included, an admin ticks them on purpose."""
+        if role != "editor":
+            return self.reads()
+        return [s for s, v in self.scopes.items() if not v.admin]
+
     def manifest(self) -> list[dict]:
         return [s.manifest() for s in self.scopes.values()]
 
@@ -105,6 +124,8 @@ class ScopeMap:
         scopes = getattr(request.state, "scopes", None)
         if scopes is None:
             return
+        if OLD_GRANT in scopes:
+            raise HTTPException(403, OLD_GRANT_REFUSAL)
         route = request.scope.get("route")
         path = getattr(route, "path", None) or request.url.path
         need = self.scope_for(request.method, path)
@@ -130,6 +151,8 @@ class ScopeMap:
         """Why a service account can't call this tool, or None if it can."""
         if scopes is None:
             return None
+        if OLD_GRANT in scopes:
+            return OLD_GRANT_REFUSAL
         need = self.tool_scope(name)
         if need is None or need == NEVER:
             return "Service accounts can't use this tool."

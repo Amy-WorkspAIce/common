@@ -83,7 +83,7 @@ def test_no_secret(tmp_path, ident):
 def test_service_keys(ident):
     key, row = ident.create_service_key("ci-bot", "alex")
     assert key.startswith("dsk_") and row["hint"] == key[-4:]
-    assert ident.actor_for(key, "api") == Actor("ci-bot", "bot")
+    assert ident.actor_for(key, "api") == Actor("ci-bot", "bot", frozenset())
     with pytest.raises(AccessError, match="already"):
         ident.create_service_key("CI-bot", "alex")
     with pytest.raises(AccessError):
@@ -100,7 +100,7 @@ def test_service_keys(ident):
 def test_hub_accounts(ident):
     key = "amy_" + "x" * 40
     ident.put_hub_account("a1", "claude", key_hash(key))
-    assert ident.actor_for(key, "api") == Actor("claude", "bot")
+    assert ident.actor_for(key, "api") == Actor("claude", "bot", frozenset())
     with pytest.raises(AccessError, match="renamed"):
         ident.put_hub_account("a1", "other", key_hash(key))
     with pytest.raises(AccessError, match="managed in the hub"):

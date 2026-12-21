@@ -69,7 +69,7 @@ def test_keys_carry_their_scopes(tmp_path):
 
     ident = Identity(connect, None, "x", "X", "xs_", "xk_")
     key, row = ident.create_service_key("ci", "alex")
-    assert ident.service_key(key).scopes is None
+    assert ident.service_key(key).scopes == frozenset()
     ident.set_scopes(row["id"], ["tasks:read"])
     assert ident.service_key(key).scopes == frozenset({"tasks:read"})
     assert ident.service_keys()[0]["scopes"] == ["tasks:read"]
@@ -116,3 +116,27 @@ def test_mcp_tools_follow_scopes():
     person = make(None)
     assert len(rpc(person, "tools/list", {})["tools"]) == 2
     assert smap.uncovered_tools(["list_x", "delete_x"]) == ["delete_x"]
+
+
+def test_amy_129_role_only_grants_get_least_privilege():
+    smap = ScopeMap(
+        [
+            Scope("tasks:read", "Read"),
+            Scope("tasks:write", "Write"),
+            Scope("projects:admin", "Manage projects"),
+        ],
+        [],
+    )
+    assert smap.for_role("viewer") == ["tasks:read"]
+    assert smap.for_role(None) == ["tasks:read"]
+    assert smap.for_role("editor") == ["tasks:read", "tasks:write"]
+    assert [s["admin"] for s in smap.manifest()] == [False, False, True]
+
+
+def test_amy_129_a_grant_without_scopes_may_do_nothing():
+    from amy_common.scopes import OLD_GRANT
+
+    bot = TestClient(make_app(frozenset({OLD_GRANT, "tasks:read"})))
+    r = bot.get("/api/tasks")
+    assert r.status_code == 403 and "Admin Dashboard" in r.json()["detail"]
+    assert SCOPES.tool_refusal(frozenset({OLD_GRANT}), "list_tasks").startswith("This service")
