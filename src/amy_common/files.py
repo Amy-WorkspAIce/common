@@ -1,7 +1,8 @@
 """The files API every document app serves (ADR-0017, AMY-73), so Home can show files from
 all apps together. Declared in the manifest as ``"files": "/api/files"``.
 
-    GET    /api/files?folder=&q=&recent=1&limit=50  -> {"app", "items": [...], "folders": [...]}
+    GET    /api/files?folder=&q=&recent=1&limit=50&sort=&dir=
+                                                    -> {"app", "items": [...], "folders": [...]}
     PATCH  /api/files/{id}   {"name"?, "folder"?}     -> the item
     DELETE /api/files/{id}                            -> 204 (to the app's trash)
     GET    /api/files/{id}/text                       -> {"id", "name", "updated_at", "text"}
@@ -14,6 +15,11 @@ An item: ``{"id", "name", "kind", "folder", "path", "updated_at", "updated_by", 
 
 A folder: ``{"id", "name", "parent", "path"}``. Apps without folders list none.
 
+``sort`` (updated, name, kind or updated_by) and ``dir`` (asc or desc) order the whole list
+before ``limit`` cuts it, so "A to Z" means A to Z of everything you can see, not of the newest
+few. Without ``sort`` the source's own order is kept. Home merges the lists from every app with
+the same ``sort_items``, so the order is the same across apps (AMY-189).
+
 ``text`` is the item's content as plain text or Markdown (a page, a sheet's cells as tab-separated
 rows, a deck's slides), for Brain and search. Sources without a ``text`` method answer 404.
 
@@ -21,6 +27,8 @@ Each app writes a ``FileSource`` that answers only with what the request's perso
 (the app's own access rules, for the actor of the request), and mounts ``files_router``.
 """
 
+import re
+import unicodedata
 from collections.abc import Callable
 from typing import Protocol
 
@@ -29,6 +37,33 @@ from pydantic import BaseModel, Field
 
 KINDS = ("doc", "sheet", "deck", "note")
 MAX_TEXT = 200_000
+SORTS = ("updated", "name", "kind", "updated_by")
+SCAN = 2000
+
+
+def sort_items(items: list[dict], sort: str = "updated", direction: str = "") -> list[dict]:
+    """Items in one order: newest first by default, other fields A to Z (case and accents
+    ignored, numbers in number order), ties broken by name. Items missing the field go last."""
+    if sort not in SORTS:
+        raise FileError(f"Sort by one of: {', '.join(SORTS)}.")
+    field = "updated_at" if sort == "updated" else sort
+    descending = (direction or ("desc" if sort == "updated" else "asc")) == "desc"
+    value = (lambda i: i[field]) if sort == "updated" else (lambda i: natural(i[field]))
+    by_name = sorted(items, key=lambda i: natural(i.get("name") or ""))
+    known = [i for i in by_name if i.get(field)]
+    return sorted(known, key=value, reverse=descending) + [i for i in by_name if not i.get(field)]
+
+
+def natural(text: str) -> tuple:
+    """A sort key where "File 2" comes before "File 10", and case and accents don't matter."""
+    plain = "".join(
+        c for c in unicodedata.normalize("NFKD", str(text)) if not unicodedata.combining(c)
+    ).casefold()
+    return tuple(
+        (0, int(part), "") if part.isdigit() else (1, 0, part)
+        for part in re.split(r"(\d+)", plain.strip())
+        if part
+    )
 
 
 class FileError(ValueError):
@@ -72,11 +107,22 @@ def files_router(source: FileSource, dependency: Callable,
 
     @r.get("")
     async def list_files(folder: str | None = None, q: str = "", recent: bool = False,
-                         limit: int = 50) -> dict:  # fmt: skip
-        """What you can see: in one folder, matching words, or most recently changed."""
+                         limit: int = 50, sort: str | None = None,
+                         dir: str = "") -> dict:  # fmt: skip
+        """What you can see: in one folder, matching words, or most recently changed, in the
+        order asked for (``sort``, ``dir``)."""
         limit = max(1, min(limit, 200))
-        items = run(source.items, folder or None, q.strip()[:200], recent, limit)
-        return {"app": source.app, "items": items[:limit], "folders": run(source.folders)}
+        if dir not in ("", "asc", "desc"):
+            raise HTTPException(400, "dir is asc or desc.")
+        if sort:
+            if sort not in SORTS:
+                raise HTTPException(400, f"Sort by one of: {', '.join(SORTS)}.")
+            items = run(source.items, folder or None, q.strip()[:200], sort == "updated", SCAN)
+            items = sort_items(items, sort, dir)
+        else:
+            items = run(source.items, folder or None, q.strip()[:200], recent, limit)
+        return {"app": source.app, "items": items[:limit], "folders": run(source.folders),
+                "sort": sort or None}  # fmt: skip
 
     @r.patch("/{item_id}")
     async def change_file(item_id: str, body: FileChange) -> dict:
