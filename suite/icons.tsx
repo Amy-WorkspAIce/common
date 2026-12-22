@@ -92,6 +92,19 @@ export const ICON_PATHS = {
   archive: "M3 5h18v4H3zM5 9v10h14V9M10 13h4",
   rules: "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01",
   panel: "M3 5h18v14H3zM15 5v14",
+  alignEdgeLeft: "M4 3v18M8 6h10v4H8zM8 14h6v4H8z",
+  alignEdgeCenter: "M12 3v18M6 6h12v4H6zM8 14h8v4H8z",
+  alignEdgeRight: "M20 3v18M6 6h10v4H6zM10 14h6v4h-6z",
+  alignEdgeTop: "M3 4h18M6 8h4v10H6zM14 8h4v6h-4z",
+  alignEdgeMiddle: "M3 12h18M6 6h4v12H6zM14 8h4v8h-4z",
+  alignEdgeBottom: "M3 20h18M6 6h4v10H6zM14 10h4v6h-4z",
+  distributeH: "M3 4v16M21 4v16M7 8h3v8H7zM14 8h3v8h-3z",
+  distributeV: "M4 3h16M4 21h16M8 7h8v3H8zM8 14h8v3H8z",
+  group: "M3 7V3h4M17 3h4v4M21 17v4h-4M7 21H3v-4M7 7h6v6H7zM11 11h6v6h-6z",
+  ungroup: "M4 4h7v7H4zM13 13h7v7h-7z",
+  line: "M4 20L20 4",
+  arrow: "M4 20L19 5M11 5h8v8",
+  palette: "M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2s-1-1.5-1-2.5 1-1.5 2-1.5h2a4 4 0 0 0 4-4c0-4.5-4-8-9-8zM7.5 11h.01M10 7h.01M15 7h.01",
 } as const;
 
 export type IconName = keyof typeof ICON_PATHS;
