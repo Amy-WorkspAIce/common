@@ -12,7 +12,7 @@ instead of in every app's copy.
 | `amy_common.directory` | `DirectoryPeople(url, key)`: names, small photos and roles for usernames from members' own Directory cards (public ones only), cached for five minutes; `.router(dep)` serves `GET /api/people/cards?u=` for `@amy-workspaice/suite/people`. Empty without Directory (v0.19). | Tasks, Docs, Brain |
 | `amy_common.diagrams` | Mermaid diagram source checked before Amy's `add_diagram` tools save it (`check` refuses a source that names no diagram type, `fence` makes a ```` ```mermaid ```` block); the browser draws them (v0.15). | Docs, Slides |
 
-## Frontend: `@amy-workspaice/suite` (v0.11, v0.12: `promptDialog` `secret`, v0.15.1: code and diagrams, v0.16: icons, v0.17: arrange, line and theme icons, v0.18: live updates and merging)
+## Frontend: `@amy-workspaice/suite` (v0.11, v0.12: `promptDialog` `secret`, v0.15.1: code and diagrams, v0.16: icons, v0.17: arrange, line and theme icons, v0.20: live updates shared across tabs, and merging)
 
 The same repo is also an npm package with the frontend code every app shares (AMY-135), as
 TypeScript source that each app's Vite build compiles:
