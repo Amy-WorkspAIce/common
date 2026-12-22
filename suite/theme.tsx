@@ -16,6 +16,7 @@ export type SuiteTheme = {
   account_url: string;
   signed_in: boolean;
   features?: Record<string, boolean>;
+  apps?: Record<string, { port: number | null; https_port: number | null }>;
 };
 
 const HUB = "amy.suite.hub";

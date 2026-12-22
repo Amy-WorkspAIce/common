@@ -9,6 +9,7 @@ instead of in every app's copy.
 | `amy_common.mcp` | A small MCP server: tools over the Streamable HTTP transport, single JSON responses, no sessions, cross-origin requests refused. The app checks its API key before handing the request over. | Docs, Sheets, Slides, Tasks |
 | `amy_common.charts` | Charts drawn server-side as PNG (bar, horizontal/stacked bar, line, area, pie, scatter) in a colorblind-safe palette; refuses what wouldn't be readable, with advice. | Docs, Sheets, Slides |
 | `amy_common.images` | Image uploads stored as files with random names; only real PNG/JPEG/GIF/WebP (checked by decoding), big ones scaled down, SVG refused, unused ones pruned. | Docs, Slides |
+| `amy_common.directory` | `DirectoryPeople(url, key)`: names, small photos and roles for usernames from members' own Directory cards (public ones only), cached for five minutes; `.router(dep)` serves `GET /api/people/cards?u=` for `@amy-workspaice/suite/people`. Empty without Directory (v0.19). | Tasks, Docs, Brain |
 | `amy_common.diagrams` | Mermaid diagram source checked before Amy's `add_diagram` tools save it (`check` refuses a source that names no diagram type, `fence` makes a ```` ```mermaid ```` block); the browser draws them (v0.15). | Docs, Slides |
 
 ## Frontend: `@amy-workspaice/suite` (v0.11, v0.12: `promptDialog` `secret`, v0.15.1: code and diagrams, v0.16: icons, v0.17: arrange, line and theme icons)
@@ -24,6 +25,7 @@ TypeScript source that each app's Vite build compiles:
 | `@amy-workspaice/suite/drag` | Pointer-event drag and drop that works on phones (`useDrag`, `data-drop` targets). |
 | `@amy-workspaice/suite/share` | The Share button and dialog for `amy_common.sharing` routes. |
 | `@amy-workspaice/suite/code` | Code blocks (AMY-187): `highlight` (a small set of languages), `<CodeBlock code language>` for React renderers, `enhance(element)` for HTML already on the page, `languageOf`, `CODE_LANGUAGES`. A `mermaid` block is drawn as a diagram. Brings its own CSS. |
+| `@amy-workspaice/suite/people` | People as every app shows them (AMY-197): `configurePeople(fetch)` once, then `<Person username />`, `<Avatar username />`, `usePerson`, `personName`. A username becomes the name and photo from the member's own Directory card and opens it (through Home when installed); without Directory it stays the username. Brings its own CSS. |
 | `@amy-workspaice/suite/diagram` | Mermaid diagrams, loaded only when a page has one: `<Diagram source>`, `drawInto(element, source)`, `renderDiagram`. A diagram that doesn't parse shows its source and the error. |
 
 Apps pin a release in `frontend/package.json`, like the Python package:
