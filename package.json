@@ -1,7 +1,7 @@
 {
   "name": "@amy-workspaice/suite",
-  "version": "0.15.1",
-  "description": "Frontend code the Amy-WorkspAIce apps share: suite theme, drag and drop, sharing, in-app dialogs, code highlighting and Mermaid diagrams.",
+  "version": "0.16.0",
+  "description": "Frontend code the Amy-WorkspAIce apps share: suite theme, drag and drop, sharing, in-app dialogs, code highlighting, Mermaid diagrams and the icon set.",
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "files": [
@@ -9,6 +9,7 @@
   ],
   "exports": {
     "./theme": "./suite/theme.tsx",
+    "./icons": "./suite/icons.tsx",
     "./drag": "./suite/drag.ts",
     "./share": "./suite/share.tsx",
     "./dialog": "./suite/dialog.tsx",

@@ -11,7 +11,7 @@ instead of in every app's copy.
 | `amy_common.images` | Image uploads stored as files with random names; only real PNG/JPEG/GIF/WebP (checked by decoding), big ones scaled down, SVG refused, unused ones pruned. | Docs, Slides |
 | `amy_common.diagrams` | Mermaid diagram source checked before Amy's `add_diagram` tools save it (`check` refuses a source that names no diagram type, `fence` makes a ```` ```mermaid ```` block); the browser draws them (v0.15). | Docs, Slides |
 
-## Frontend: `@amy-workspaice/suite` (v0.11, v0.12: `promptDialog` `secret`, v0.15.1: code and diagrams)
+## Frontend: `@amy-workspaice/suite` (v0.11, v0.12: `promptDialog` `secret`, v0.15.1: code and diagrams, v0.16: icons)
 
 The same repo is also an npm package with the frontend code every app shares (AMY-135), as
 TypeScript source that each app's Vite build compiles:
@@ -19,6 +19,7 @@ TypeScript source that each app's Vite build compiles:
 | Import | What it is |
 |---|---|
 | `@amy-workspaice/suite/theme` | The suite theme from the hub (`followSuiteTheme`, `useSuiteTheme`, `useFeature`, `SuiteThemeNote`). |
+| `@amy-workspaice/suite/icons` | The one icon set every app uses (AMY-162): `<Icon name size label />` (outline, 1.5px stroke, currentColor; `label` makes it an image with a name, otherwise it's hidden from screen readers), `IconName`, `ICON_PATHS`. Add a new icon here, never in an app. |
 | `@amy-workspaice/suite/dialog` | In-app dialogs instead of the browser's: `confirmDialog`, `promptDialog`, `alertDialog`; render `<DialogHost />` once in App. Brings its own CSS. |
 | `@amy-workspaice/suite/drag` | Pointer-event drag and drop that works on phones (`useDrag`, `data-drop` targets). |
 | `@amy-workspaice/suite/share` | The Share button and dialog for `amy_common.sharing` routes. |
