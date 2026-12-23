@@ -37,4 +37,4 @@ jobs:
       - run: npx tsc -p .
       - run: node scripts/no-comments.mjs
       - run: node scripts/no-comments.test.mjs
-      - run: node --experimental-strip-types --test suite/merge.test.ts suite/live.test.ts
+      - run: node --experimental-strip-types --test suite/merge.test.ts suite/live.test.ts suite/testing.test.mjs
