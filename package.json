@@ -1,6 +1,6 @@
 {
   "name": "@amy-workspaice/suite",
-  "version": "0.23.0",
+  "version": "0.23.1",
   "description": "Frontend code the Amy-WorkspAIce apps share: suite theme, drag and drop, sharing, in-app dialogs, code highlighting, Mermaid diagrams, the icon set, live updates shared across tabs and three-way merging, one sort control for file lists, and Playwright helpers for each app's browser tests.",
   "license": "AGPL-3.0-or-later",
   "type": "module",

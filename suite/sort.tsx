@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { Icon } from "./icons";
+import "./sort.css";
 
 /**
  * One way to sort a list of files everywhere in the suite (AMY-189, AMY-212): the same choices,
