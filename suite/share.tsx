@@ -3,7 +3,8 @@
  * (AMY-54). Talks to amy_common.sharing's routes: /api/shares/{id} and /api/people.
  * Shared by the apps through ``@amy-workspaice/suite/share``.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { PersonPicker, suggestFrom } from "./picker";
 
 const PATHS = {
   close: "M6 6l12 12M18 6L6 18",
@@ -61,6 +62,7 @@ function ShareDialog({ api, id, noun, appName, onClose, onError, onRole }: {
   const [role, setRole] = useState<Role>("viewer");
   const [giveTo, setGiveTo] = useState("");
   const [busy, setBusy] = useState(false);
+  const search = useMemo(() => suggestFrom((path) => api.raw(path)), [api]);
 
   const load = useCallback(async () => {
     try {
@@ -106,7 +108,6 @@ function ShareDialog({ api, id, noun, appName, onClose, onError, onRole }: {
     run(() => api.raw(`/api/shares/${id}/owner`, { method: "PUT", body: JSON.stringify({ username }) }));
 
   const taken = new Set([...(info?.shares.map((s) => s.username.toLowerCase()) ?? []), (info?.owner ?? "").toLowerCase()]);
-  const choices = people.filter((p) => !taken.has(p.toLowerCase()));
   const everyone = info?.shares.find((s) => s.username === "*");
   const others = people.filter((p) => p.toLowerCase() !== (info?.owner ?? "").toLowerCase());
 
@@ -162,12 +163,15 @@ function ShareDialog({ api, id, noun, appName, onClose, onError, onRole }: {
                     if (name) void change(name, role).then(() => setWho(""));
                   }}
                 >
-                  <input list="share-people" placeholder="Hub username" aria-label="Username" value={who} onChange={(e) => setWho(e.target.value)} />
-                  <datalist id="share-people">
-                    {choices.map((p) => (
-                      <option key={p} value={p} />
-                    ))}
-                  </datalist>
+                  <PersonPicker
+                    search={search}
+                    value={who}
+                    onChange={setWho}
+                    onPick={(name) => void change(name, role).then(() => setWho(""))}
+                    exclude={[...taken]}
+                    label="Person to share with"
+                    disabled={busy}
+                  />
                   <select value={role} aria-label="Access" onChange={(e) => setRole(e.target.value as Role)}>
                     <option value="viewer">Viewer</option>
                     <option value="editor">Editor</option>
@@ -178,7 +182,6 @@ function ShareDialog({ api, id, noun, appName, onClose, onError, onRole }: {
                 </form>
                 <p className="muted small">
                   Viewers can look; editors can also change it and move it to the trash. Only you can share it or delete it for good.
-                  {choices.length === 0 && ` People appear here once they've opened ${appName}; you can also type a hub username.`}
                 </p>
                 <label className="share-everyone">
                   <input type="checkbox" checked={!!everyone} disabled={busy} onChange={() => void change("*", everyone ? null : "viewer")} />

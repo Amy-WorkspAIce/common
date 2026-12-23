@@ -101,13 +101,13 @@ export function personLink(suite: SuiteTheme | null, username: string): string |
   return appLink(suite, "directory", `/member/${encodeURIComponent(username.toLowerCase())}`);
 }
 
-function initials(text: string): string {
+export function initials(text: string): string {
   const words = text.replace(/[@._-]+/g, " ").trim().split(/\s+/).filter(Boolean);
   const letters = words.length > 1 ? words[0][0] + words[words.length - 1][0] : (words[0] ?? "?").slice(0, 2);
   return letters.toUpperCase();
 }
 
-function hue(text: string): number {
+export function hue(text: string): number {
   let h = 0;
   for (const c of text.toLowerCase()) h = (h * 31 + c.charCodeAt(0)) % 360;
   return h;

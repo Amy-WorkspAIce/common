@@ -25,6 +25,7 @@ from pydantic import BaseModel, Field
 
 from amy_common.identity import EVERYONE, RANK, AccessError, Actor
 from amy_common.people import People
+from amy_common.suggest import PeopleSuggest
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS owners (
@@ -47,6 +48,7 @@ class Sharing:
     def __init__(self, people: People, kind: str, noun: str, param: str):
         self.people = people
         self.id = people.identity
+        self.suggester = PeopleSuggest(self.id)
         self.kind = kind
         self.noun = noun
         self.param = param
@@ -231,6 +233,11 @@ class Sharing:
         async def people(request: Request) -> list[dict]:
             """People who have opened this app: who you can share with."""
             return [u for u in self.id.users() if u["role"] != "bot"]
+
+        @r.get("/people/suggest")
+        async def suggest(q: str = "", limit: int = 8) -> dict:
+            """Everyone who can use this app whose username contains ``q`` (AMY-159)."""
+            return await self.suggester.suggest(q, limit)
 
         @r.get("/shares/{item_id}")
         async def get_shares(request: Request, item_id: str) -> dict:

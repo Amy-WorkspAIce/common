@@ -6,9 +6,11 @@ reaches the browser, and Home can call the app as the person with an access toke
     people = People(data_dir / "accounts.db", settings.hub_secret, "sheets", "Sheets", "shs_")
     app.include_router(people.router())   # POST /api/auth/hub, POST /api/auth/sign-out
 
-``router(on_deleted=fn)`` also serves ``POST /api/auth/hub/account-deleted``: when the hub deletes
-an account it sends each app a signed event; the person's sessions and shares here end, then
-``fn(username)`` removes what the app keeps for them. Apps on ``Identity`` directly mount
+``router(on_deleted=fn)`` also serves the hub's account events, each a signed, single-use token:
+``POST /api/auth/hub/account-deleted`` (the person's sessions and shares here end, then
+``fn(username)`` removes what the app keeps for them) and ``POST /api/auth/hub/account-changed``
+(an admin changed their role, or reset their password: sessions already open take the new role
+from their next request, or end). Apps on ``Identity`` directly mount
 ``account_events(identity, fn)`` instead.
 
 In the app's auth dependency, after the main key: ``people.actor(token)`` is the person (a
@@ -85,9 +87,22 @@ class HubEvent(BaseModel):
 def account_events(
     identity: Identity, on_deleted: Callable[[str], None] | None = None
 ) -> APIRouter:
-    """``POST /api/auth/hub/account-deleted {"token"}``: the hub deleted an account. The token is
-    signed with the app's hub secret (``kind: "account-deleted"``, single use)."""
+    """The hub's account events, each ``{"token"}`` signed with the app's hub secret, single use:
+    ``POST /api/auth/hub/account-deleted`` (the hub deleted an account) and
+    ``POST /api/auth/hub/account-changed`` (its role here, ``role``, changed, or ``sign_out``)."""
     r = APIRouter()
+
+    @r.post("/api/auth/hub/account-changed")
+    async def account_changed(body: HubEvent) -> dict:
+        try:
+            claims = identity.verify(body.token, kind="account-changed")
+        except AccessError as exc:
+            raise HTTPException(exc.status, str(exc)) from exc
+        name, role = claims["name"], str(claims.get("role") or "member")
+        sign_out = claims.get("sign_out") is True
+        identity.account_changed(name, role, sign_out)
+        return {"changed": name, "role": "admin" if role == "admin" else "member",
+                "signed_out": sign_out}  # fmt: skip
 
     @r.post("/api/auth/hub/account-deleted")
     async def account_deleted(body: HubEvent) -> dict:

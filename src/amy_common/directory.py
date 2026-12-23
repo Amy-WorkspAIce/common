@@ -20,6 +20,8 @@ from typing import Annotated
 import httpx
 from fastapi import APIRouter, Depends, Query
 
+from amy_common.suggest import PeopleSuggest
+
 log = logging.getLogger(__name__)
 
 TTL = 300
@@ -76,8 +78,12 @@ class DirectoryPeople:
     def forget(self) -> None:
         self._cache.clear()
 
-    def router(self, dependency) -> APIRouter:
+    def router(self, dependency, identity=None) -> APIRouter:
+        """``GET /api/people/cards``, and with ``identity`` also ``GET /api/people/suggest``
+        (``PeopleSuggest``, AMY-159)."""
         r = APIRouter(dependencies=[Depends(dependency)])
+        if identity is not None:
+            r.include_router(PeopleSuggest(identity, self).router(dependency))
 
         @r.get("/api/people/cards")
         async def people(u: Annotated[list[str], Query(max_length=MAX)] = ()) -> dict:

@@ -56,3 +56,50 @@ def test_account_deleted_event_signs_the_person_out_and_tells_the_app(tmp_path):
                                  "jti": "e", "exp": now + 60})  # fmt: skip
     assert c.post("/api/auth/hub/account-deleted", json={"token": forged}).status_code == 401
     assert gone == ["sam"]
+
+
+def test_account_changed_event_reaches_open_sessions(tmp_path):
+    people = People(tmp_path / "a.db", SECRET, "tasks", "Tasks", "tks_")
+    app = FastAPI()
+    app.include_router(people.router())
+    c = TestClient(app)
+    now = time.time()
+    signin = sign_token(SECRET, {"name": "sam", "role": "admin", "aud": "tasks", "jti": "a",
+                                 "exp": now + 60})  # fmt: skip
+    session = c.post("/api/auth/hub", json={"token": signin}).json()["session"]
+    assert people.actor(session).admin
+
+    def event(jti: str, **claims) -> dict:
+        body = {"kind": "account-changed", "name": "sam", "aud": "tasks", "jti": jti,
+                "exp": now + 60, **claims}  # fmt: skip
+        return {"token": sign_token(SECRET, body)}
+
+    r = c.post("/api/auth/hub/account-changed", json=event("b", role="member"))
+    assert r.status_code == 200 and r.json()["role"] == "member"
+    actor = people.actor(session)
+    assert actor.username == "sam" and not actor.admin
+    assert people.identity.user("sam").role == "member"
+    assert c.post("/api/auth/hub/account-changed", json=event("b", role="admin")).status_code == 401
+    c.post("/api/auth/hub/account-changed", json=event("c", role="admin"))
+    assert people.actor(session).admin
+    r = c.post("/api/auth/hub/account-changed", json=event("d", role="admin", sign_out=True))
+    assert r.json()["signed_out"] is True and people.actor(session) is None
+    gone = {"kind": "account-deleted", "name": "sam", "aud": "tasks", "jti": "e", "exp": now + 60}
+    deleted = {"token": sign_token(SECRET, gone)}
+    assert c.post("/api/auth/hub/account-changed", json=deleted).status_code == 401
+    fake = {"kind": "account-changed", "name": "sam", "aud": "tasks", "jti": "f", "exp": now + 60}
+    forged = {"token": sign_token("nope", fake)}
+    assert c.post("/api/auth/hub/account-changed", json=forged).status_code == 401
+
+
+def test_account_changed_leaves_bots_alone(tmp_path):
+    people = People(tmp_path / "a.db", SECRET, "tasks", "Tasks", "tks_")
+    people.identity.create_service_key("helper", "alex")
+    app = FastAPI()
+    app.include_router(people.router())
+    c = TestClient(app)
+    body = {"kind": "account-changed", "name": "helper", "aud": "tasks", "jti": "x",
+            "exp": time.time() + 60, "role": "admin"}  # fmt: skip
+    r = c.post("/api/auth/hub/account-changed", json={"token": sign_token(SECRET, body)})
+    assert r.status_code == 200
+    assert people.identity.user("helper").role == "bot"

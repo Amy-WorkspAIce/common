@@ -334,6 +334,19 @@ class Identity:
             conn.execute("DELETE FROM shares WHERE username = ?", (name,))
             conn.execute("DELETE FROM users WHERE username = ? AND role != 'bot'", (name,))
 
+    def account_changed(self, name: str, role: str, sign_out: bool = False) -> None:
+        """The hub changed this account (AMY-199): sessions already open here run with the new
+        role from their next request, and ``sign_out`` (a password reset) ends them."""
+        role = "admin" if role == "admin" else "member"
+        with self.connect() as conn:
+            if sign_out:
+                conn.execute("DELETE FROM sessions WHERE username = ?", (name,))
+            else:
+                conn.execute("UPDATE sessions SET role = ? WHERE username = ?", (role, name))
+            conn.execute(
+                "UPDATE users SET role = ? WHERE username = ? AND role != 'bot'", (role, name)
+            )
+
     def session(self, token: str) -> Actor | None:
         row = self._one(
             "SELECT username, role FROM sessions WHERE token_hash = ? AND expires_at > ?",

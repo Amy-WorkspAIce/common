@@ -22,3 +22,43 @@ a.suite-person:hover .suite-person-name { text-decoration: underline; }
   line-height: 1;
   user-select: none;
 }
+.suite-picker { position: relative; flex: 1 1 12em; min-width: 0; }
+.suite-picker input { width: 100%; box-sizing: border-box; }
+.suite-picker-list {
+  position: absolute;
+  z-index: 50;
+  left: 0;
+  right: 0;
+  top: calc(100% + 2px);
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+  max-height: 18em;
+  overflow-y: auto;
+  background: var(--panel, var(--bg, #fff));
+  color: inherit;
+  border: 1px solid var(--border, rgba(127, 127, 127, 0.35));
+  border-radius: 6px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+}
+.suite-picker-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  min-height: 36px;
+  cursor: pointer;
+}
+.suite-picker-list li.active { background: var(--hover, rgba(127, 127, 127, 0.15)); }
+.suite-picker-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.suite-picker-user, .suite-picker-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.suite-picker-user b { font-weight: 700; }
+.suite-picker-name { font-size: 0.85em; opacity: 0.7; }
+.suite-picker-tag {
+  font-size: 0.75em;
+  padding: 1px 6px;
+  border-radius: 8px;
+  border: 1px solid var(--border, rgba(127, 127, 127, 0.35));
+  opacity: 0.8;
+}
+.suite-picker-missing { margin: 4px 0 0; font-size: 0.85em; color: var(--danger, #c0392b); }
