@@ -1,0 +1,13 @@
+.phone-sync { display: grid; gap: 12px; max-width: 640px; }
+.phone-sync-details { display: grid; grid-template-columns: max-content 1fr; gap: 6px 12px; margin: 0; }
+.phone-sync-details dt { color: var(--muted, #888); }
+.phone-sync-details dd { margin: 0; overflow-wrap: anywhere; }
+.phone-sync-made { border: 1px solid var(--accent, currentColor); padding: 10px 12px; display: grid; gap: 6px; }
+.phone-sync-made p { margin: 0; }
+.phone-sync-made > button { justify-self: start; }
+.phone-sync-password { font-size: 1.15em; letter-spacing: 0.04em; user-select: all; }
+.phone-sync-new { display: flex; gap: 8px; flex-wrap: wrap; }
+.phone-sync-new input { flex: 1 1 200px; min-width: 0; }
+.phone-sync-list { width: 100%; border-collapse: collapse; }
+.phone-sync-list th, .phone-sync-list td { text-align: left; padding: 4px 8px 4px 0; }
+.phone-sync-help ul { padding-left: 18px; display: grid; gap: 6px; }
