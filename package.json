@@ -1,7 +1,7 @@
 {
   "name": "@amy-workspaice/suite",
-  "version": "0.22.1",
-  "description": "Frontend code the Amy-WorkspAIce apps share: suite theme, drag and drop, sharing, in-app dialogs, code highlighting, Mermaid diagrams, the icon set, live updates shared across tabs and three-way merging, and Playwright helpers for each app's browser tests.",
+  "version": "0.23.0",
+  "description": "Frontend code the Amy-WorkspAIce apps share: suite theme, drag and drop, sharing, in-app dialogs, code highlighting, Mermaid diagrams, the icon set, live updates shared across tabs and three-way merging, one sort control for file lists, and Playwright helpers for each app's browser tests.",
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "files": [
@@ -21,6 +21,8 @@
     "./people.css": "./suite/people.css",
     "./live": "./suite/live.ts",
     "./merge": "./suite/merge.ts",
+    "./sort": "./suite/sort.tsx",
+    "./sort.css": "./suite/sort.css",
     "./testing": {
       "types": "./suite/testing.d.ts",
       "default": "./suite/testing.js"

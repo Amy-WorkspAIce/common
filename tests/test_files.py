@@ -1,3 +1,4 @@
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -120,3 +121,22 @@ def test_files_router_sorts_everything_before_the_limit():
     assert c.get("/api/files?limit=2").json()["sort"] is None and source.asked[-1] == 2
     assert c.get("/api/files?sort=size").status_code == 400
     assert c.get("/api/files?sort=name&dir=up").status_code == 400
+
+
+def test_sort_rows_orders_an_apps_own_list_like_the_files_api():
+    from amy_common.files import FileError, sort_rows
+
+    rows = [
+        {"id": "a", "title": "Budget 10", "updated_at": 3.0, "updated_by": "kim"},
+        {"id": "b", "title": "budget 2", "updated_at": 1.0, "updated_by": None},
+        {"id": "c", "title": "Áction plan", "updated_at": 2.0, "updated_by": "amy"},
+    ]
+    assert sort_rows(rows, None) is rows
+    assert [r["id"] for r in sort_rows(rows, "name")] == ["c", "b", "a"]
+    assert [r["id"] for r in sort_rows(rows, "name", "desc")] == ["a", "b", "c"]
+    assert [r["id"] for r in sort_rows(rows, "updated")] == ["a", "c", "b"]
+    assert [r["id"] for r in sort_rows(rows, "updated_by")] == ["c", "a", "b"]
+    with pytest.raises(FileError):
+        sort_rows(rows, "colour")
+    with pytest.raises(FileError):
+        sort_rows(rows, "name", "sideways")

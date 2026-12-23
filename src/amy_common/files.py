@@ -54,6 +54,21 @@ def sort_items(items: list[dict], sort: str = "updated", direction: str = "") ->
     return sorted(known, key=value, reverse=descending) + [i for i in by_name if not i.get(field)]
 
 
+def sort_rows(rows: list[dict], sort: str | None, direction: str | None = None,
+              name: str = "title", kind: str | None = None) -> list[dict]:  # fmt: skip
+    """An app's own list (workbooks, decks, pages, notes) in the files API's order, so the app's
+    list, Amy's list tools and Home sort the same way (AMY-212). ``name`` is the row's title
+    field; ``kind`` is the kind to sort by, if the rows have one. No ``sort`` keeps the order."""
+    if not sort:
+        return rows
+    if direction not in (None, "", "asc", "desc"):
+        raise FileError("Sort direction is asc or desc.")
+    keyed = [{"name": r.get(name) or "", "updated_at": r.get("updated_at"),
+              "updated_by": r.get("updated_by"), "kind": r.get(kind) if kind else None,
+              "i": i} for i, r in enumerate(rows)]  # fmt: skip
+    return [rows[k["i"]] for k in sort_items(keyed, sort, direction or "")]
+
+
 def natural(text: str) -> tuple:
     """A sort key where "File 2" comes before "File 10", and case and accents don't matter."""
     plain = "".join(
