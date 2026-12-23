@@ -1,0 +1,102 @@
+name: Browser tests
+
+on:
+  workflow_call:
+    inputs:
+      app:
+        description: Short app name, used for logs and the screenshots artifact.
+        type: string
+        required: true
+      port:
+        type: number
+        required: true
+      seed:
+        description: Seed script run from the frontend folder after the app answers /health. Empty for none.
+        type: string
+        default: e2e/seed.mjs
+      env:
+        description: Extra environment for the app, one NAME=value per line.
+        type: string
+        default: ""
+      python-version:
+        type: string
+        default: "3.12"
+      projects:
+        description: Playwright projects to run, space-separated (empty runs all).
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python-version }}
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: pip install -e backend
+      - run: npm ci && npm run build
+        working-directory: frontend
+      - id: pw
+        working-directory: frontend
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        id: browsers
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ steps.pw.outputs.version }}
+      - if: steps.browsers.outputs.cache-hit != 'true'
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+      - if: steps.browsers.outputs.cache-hit == 'true'
+        working-directory: frontend
+        run: npx playwright install-deps chromium
+      - name: Start ${{ inputs.app }}
+        working-directory: backend
+        env:
+          EXTRA_ENV: ${{ inputs.env }}
+        run: |
+          while IFS= read -r line; do
+            [ -n "$line" ] && export "$line"
+          done <<< "$EXTRA_ENV"
+          AMY_DATA_DIR=$RUNNER_TEMP/data AMY_API_KEY=test-key AMY_STATIC_DIR=$GITHUB_WORKSPACE/frontend/dist \
+            nohup python -m uvicorn app.main:create_app --factory --port ${{ inputs.port }} > $RUNNER_TEMP/app.log 2>&1 &
+      - name: Wait for ${{ inputs.app }}
+        run: |
+          for i in $(seq 1 120); do
+            curl -sf http://127.0.0.1:${{ inputs.port }}/health > /dev/null && exit 0
+            sleep 0.5
+          done
+          cat $RUNNER_TEMP/app.log
+          exit 1
+      - if: inputs.seed != ''
+        working-directory: frontend
+        env:
+          AMY_URL: http://127.0.0.1:${{ inputs.port }}
+        run: node ${{ inputs.seed }}
+      - working-directory: frontend
+        env:
+          AMY_URL: http://127.0.0.1:${{ inputs.port }}
+        run: |
+          args=""
+          for p in ${{ inputs.projects }}; do args="$args --project=$p"; done
+          npx playwright test $args
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.app }}-screens
+          path: frontend/e2e/screens/
+          if-no-files-found: ignore
+      - if: failure()
+        run: cat $RUNNER_TEMP/app.log

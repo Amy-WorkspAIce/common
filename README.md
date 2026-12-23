@@ -12,7 +12,7 @@ instead of in every app's copy.
 | `amy_common.directory` | `DirectoryPeople(url, key)`: names, small photos and roles for usernames from members' own Directory cards (public ones only), cached for five minutes; `.router(dep)` serves `GET /api/people/cards?u=` for `@amy-workspaice/suite/people`. Empty without Directory (v0.19). | Tasks, Docs, Brain |
 | `amy_common.diagrams` | Mermaid diagram source checked before Amy's `add_diagram` tools save it (`check` refuses a source that names no diagram type, `fence` makes a ```` ```mermaid ```` block); the browser draws them (v0.15). | Docs, Slides |
 
-## Frontend: `@amy-workspaice/suite` (v0.11, v0.12: `promptDialog` `secret`, v0.15.1: code and diagrams, v0.16: icons, v0.17: arrange, line and theme icons, v0.20: live updates shared across tabs, and merging, v0.21: `appLink`)
+## Frontend: `@amy-workspaice/suite` (v0.11, v0.12: `promptDialog` `secret`, v0.15.1: code and diagrams, v0.16: icons, v0.17: arrange, line and theme icons, v0.20: live updates shared across tabs, and merging, v0.21: `appLink`, v0.22: browser tests)
 
 The same repo is also an npm package with the frontend code every app shares (AMY-135), as
 TypeScript source that each app's Vite build compiles:
@@ -29,6 +29,7 @@ TypeScript source that each app's Vite build compiles:
 | `@amy-workspaice/suite/diagram` | Mermaid diagrams, loaded only when a page has one: `<Diagram source>`, `drawInto(element, source)`, `renderDiagram`. A diagram that doesn't parse shows its source and the error. |
 | `@amy-workspaice/suite/live` | Live updates that don't run the browser out of connections (AMY-136): `sharedStream(name, connect)` keeps one stream per browser for an app, opened by one tab (a Web Lock) and passed to the others over a BroadcastChannel; a tab coming into view takes over from a silent one. `eventStream(open)` reads server-sent events with fetch; `fingerprint(key)` tells accounts apart in the name. Browsers allow six connections per server across all tabs, so never open a stream per tab or per channel: subscribe to one stream and filter. |
 | `@amy-workspaice/suite/merge` | Three-way merge of lists (AMY-28): `mergePlan(base, theirs, mine, same, rule)` brings someone else's change (Amy's edit, another tab's save) into what's open here without losing unsaved edits; a clash keeps `"mine"` or takes `"theirs"`. `applyPlan` for plain arrays. Use it instead of replacing what's on screen when a change arrives. |
+| `@amy-workspaice/suite/testing` | Browser tests (AMY-201), for `frontend/e2e/` only, never the app: `suiteProjects(devices)` for `playwright.config.ts` (desktop 1280 and phones 360/390/430 plus landscape), `signIn(page)` with the test key, `settle(page)`, `watchConsole(page)` (errors that would fail a test), `sideScroll(page)`, `screenTests(test, expect, screens)` (every screen at every size: opens, no sideways scroll, no console errors, a screenshot), `apiClient(url)` and `waitHealthy(url)` for seed scripts. It takes `test` and `expect` from the app's own `@playwright/test`, so this package doesn't depend on Playwright. |
 
 Apps pin a release in `frontend/package.json`, like the Python package:
 
@@ -37,6 +38,20 @@ Apps pin a release in `frontend/package.json`, like the Python package:
 ```
 
 CI type-checks it (`npx tsc -p .`) and runs the no-comments check.
+
+### Browser tests in every app's CI
+
+`.github/workflows/e2e.yml` is a reusable workflow: it installs the app, builds the frontend, starts the backend with a test key and a throwaway data folder, runs the seed script, then `npx playwright test` (Chromium only, cached), and uploads `frontend/e2e/screens/` as an artifact. An app's CI calls it:
+
+```yaml
+  browser:
+    uses: Amy-WorkspAIce/common/.github/workflows/e2e.yml@v0.22.0
+    with:
+      app: docs
+      port: 8500
+```
+
+Inputs: `seed` (default `e2e/seed.mjs`, empty for none), `env` (extra `NAME=value` lines for the app), `projects` (limit to some sizes). A new screen or flow ships with a spec in `frontend/e2e/`.
 
 ## Using it
 
