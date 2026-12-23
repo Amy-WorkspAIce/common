@@ -86,13 +86,19 @@ function origin(suite: SuiteTheme | null, app: string): string | null {
   return port ? `${secure ? "https:" : "http:"}//${location.hostname}:${port}` : null;
 }
 
+/** Where a page of another app opens (``path`` like ``/?task=WEB-12``): through Home, which
+ * signs the person in, else the app's own address; null when the app isn't installed. */
+export function appLink(suite: SuiteTheme | null, app: string, path: string): string | null {
+  if (!suite?.apps?.[app]) return null;
+  const home = origin(suite, "home");
+  if (home) return `${home}/open/${encodeURIComponent(app)}?path=${encodeURIComponent(path)}`;
+  const direct = origin(suite, app);
+  return direct ? `${direct}${path}` : null;
+}
+
 /** Where a member's card opens: through Home (which signs the person in), else Directory. */
 export function personLink(suite: SuiteTheme | null, username: string): string | null {
-  const path = `/member/${encodeURIComponent(username.toLowerCase())}`;
-  const home = origin(suite, "home");
-  if (home && suite?.apps?.directory) return `${home}/open/directory?path=${encodeURIComponent(path)}`;
-  const directory = origin(suite, "directory");
-  return directory ? `${directory}${path}` : null;
+  return appLink(suite, "directory", `/member/${encodeURIComponent(username.toLowerCase())}`);
 }
 
 function initials(text: string): string {
