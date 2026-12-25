@@ -7,7 +7,21 @@ from amy_common.search import search_item, search_router
 def test_search_item_keeps_the_shared_shape():
     got = search_item({"id": 7, "title": "Ada", "kind": "contact", "secret": "x", "open": "/c/7"})
     assert got == {"id": "7", "title": "Ada", "kind": "contact", "snippet": "", "when": None,
-                   "open": "/c/7"}  # fmt: skip
+                   "open": "/c/7", "image": ""}  # fmt: skip
+
+
+def test_search_item_image_is_a_path_on_the_same_app():
+    ok = search_item({"id": "a", "image": "/api/contacts/a/face"})
+    assert ok["image"] == "/api/contacts/a/face"
+    for bad in (
+        "https://evil.example/x.png",
+        "/api/../admin",
+        "data:image/png;base64,AA",
+        "/c/a",
+        "/api/a?x=1",
+        5,
+    ):
+        assert search_item({"id": "a", "image": bad})["image"] == ""
 
 
 def test_search_router_sync_and_async():

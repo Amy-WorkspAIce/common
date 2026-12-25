@@ -8,18 +8,22 @@ An item: ``{"id", "title", "kind", "snippet", "when", "open"}``:
 - ``snippet``: a short line that shows why it matched, or what it is ("Due Fri", "Acme, CTO");
 - ``when``: an ISO date or date-time the item is about (an event's start, a task's due date), or
   null;
-- ``open``: where it opens, relative to the app ("/c/3f2a", "/?task=WEB-12").
+- ``open``: where it opens, relative to the app ("/c/3f2a", "/?task=WEB-12");
+- ``image`` (optional): a picture of it, as a path on the same app ("/api/contacts/3f2a/face")
+  that Home loads as the person and shows next to the result (a person's photo or face), or "".
 
 Each app answers only with what the request's person may see, as it would in the app itself.
 Files are not searched here: Home already searches every app's files through ``/api/files``.
 """
 
+import re
 from collections.abc import Awaitable, Callable
 
 from fastapi import APIRouter, Depends
 
 MAX_RESULTS = 50
-FIELDS = ("id", "title", "kind", "snippet", "when", "open")
+FIELDS = ("id", "title", "kind", "snippet", "when", "open", "image")
+IMAGE = re.compile(r"^/api/[A-Za-z0-9/_.-]{1,200}$")
 
 
 def search_item(raw: dict) -> dict:
@@ -30,6 +34,8 @@ def search_item(raw: dict) -> dict:
     out["kind"] = str(out["kind"] or "item")[:30]
     out["snippet"] = str(out["snippet"] or "")[:300]
     out["open"] = str(out["open"] or "/")
+    image = str(out["image"] or "")
+    out["image"] = image if IMAGE.match(image) and ".." not in image else ""
     return out
 
 
