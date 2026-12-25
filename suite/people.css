@@ -35,9 +35,9 @@ a.suite-person:hover .suite-person-name { text-decoration: underline; }
   list-style: none;
   max-height: 18em;
   overflow-y: auto;
-  background: var(--panel, var(--bg, #fff));
+  background: var(--surface, var(--night-100, Canvas));
   color: inherit;
-  border: 1px solid var(--border, rgba(127, 127, 127, 0.35));
+  border: 1px solid var(--border, var(--line-strong, var(--night-300, rgba(127, 127, 127, 0.35))));
   border-radius: 6px;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
 }
@@ -49,7 +49,7 @@ a.suite-person:hover .suite-person-name { text-decoration: underline; }
   min-height: 36px;
   cursor: pointer;
 }
-.suite-picker-list li.active { background: var(--hover, rgba(127, 127, 127, 0.15)); }
+.suite-picker-list li.active { background: var(--surface-2, var(--night-200, rgba(127, 127, 127, 0.2))); }
 .suite-picker-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .suite-picker-user, .suite-picker-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .suite-picker-user b { font-weight: 700; }
@@ -58,7 +58,7 @@ a.suite-person:hover .suite-person-name { text-decoration: underline; }
   font-size: 0.75em;
   padding: 1px 6px;
   border-radius: 8px;
-  border: 1px solid var(--border, rgba(127, 127, 127, 0.35));
+  border: 1px solid var(--border, var(--line-strong, rgba(127, 127, 127, 0.35)));
   opacity: 0.8;
 }
-.suite-picker-missing { margin: 4px 0 0; font-size: 0.85em; color: var(--danger, #c0392b); }
+.suite-picker-missing { margin: 4px 0 0; font-size: 0.85em; color: var(--danger, var(--error, #e5484d)); }

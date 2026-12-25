@@ -170,7 +170,6 @@ function ShareDialog({ api, id, noun, appName, onClose, onError, onRole }: {
                     onPick={(name) => void change(name, role).then(() => setWho(""))}
                     exclude={[...taken]}
                     label="Person to share with"
-                    disabled={busy}
                   />
                   <select value={role} aria-label="Access" onChange={(e) => setRole(e.target.value as Role)}>
                     <option value="viewer">Viewer</option>
