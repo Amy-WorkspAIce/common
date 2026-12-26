@@ -574,7 +574,7 @@ class Identity:
                     f"make {key} yourself and {name} gets viewer on it")  # fmt: skip
         if write and scopes is not None and write not in scopes:
             return f"{where}: {name} may make it once it also has {write}"
-        return f"{where}: {name} may make it, and only it ({name} is then its editor)"
+        return f"{where}: {name} may make it, and only it"
 
     def bots_granted(self, key: str) -> list[tuple[str, str]]:
         """Bots whose grant names this key: [(name, role)]."""
