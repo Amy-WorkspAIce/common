@@ -179,3 +179,25 @@ def test_what_a_bot_makes_is_shared_with_its_sponsor_amy_183(ident):
     assert ident.share_bot_made("space", "s3", Actor("alex", "admin")) is None
     ident.remove_hub_account("a1")
     assert ident.bot_grant("storybook") is None
+
+
+def test_amy_249_a_granted_editor_makes_its_item_without_admin(ident):
+    key = "amy_" + "q" * 40
+    ident.put_hub_account("g1", "ggnext", key_hash(key))
+    ident.set_bot_grant("ggnext", ["GGN"], "editor", "alex")
+    writer = Actor("ggnext", "bot", frozenset({"tasks:write"}))
+    ident.bot_may_create(writer, "ggn", "project", admin="projects:admin")
+    with pytest.raises(AccessError) as other:
+        ident.bot_may_create(writer, "WEB", "project", admin="projects:admin")
+    assert other.value.status == 403 and "doesn't name" in str(other.value)
+    ident.set_bot_grant("ggnext", ["GGN"], "viewer", None)
+    with pytest.raises(AccessError) as viewer:
+        ident.bot_may_create(writer, "GGN", "project", admin="projects:admin")
+    assert "viewer" in str(viewer.value)
+    admin = Actor("ggnext", "bot", frozenset({"projects:admin"}))
+    ident.bot_may_create(admin, "GGN", "project", admin="projects:admin")
+    assert "may make it, and only it" in ident.missing_note("ggnext", "GGN", "project", "editor")
+    assert "can't make it" in ident.missing_note("ggnext", "GGN", "project", "viewer")
+    assert "tasks:write" in ident.missing_note(
+        "ggnext", "GGN", "project", "editor", ["tasks:read"], "tasks:write"
+    )

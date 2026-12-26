@@ -564,6 +564,18 @@ class Identity:
         sponsor = grant.get("sponsor")
         return sponsor if sponsor and not self.same(sponsor, name) else self.owner()
 
+    def missing_note(self, name: str, key: str, noun: str, role: str,
+                     scopes: list[str] | None = None, write: str | None = None) -> str:  # fmt: skip
+        """The note the hub shows for a granted item that doesn't exist yet (AMY-249): whether
+        the bot may make it, and what it still lacks if not."""
+        where = f"No {noun} {key} in {self.app_name} yet"
+        if role != "editor":
+            return (f"{where}: as viewer, {name} can't make it. Make it editor on {key}, or "
+                    f"make {key} yourself and {name} gets viewer on it")  # fmt: skip
+        if write and scopes is not None and write not in scopes:
+            return f"{where}: {name} may make it once it also has {write}"
+        return f"{where}: {name} may make it, and only it ({name} is then its editor)"
+
     def bots_granted(self, key: str) -> list[tuple[str, str]]:
         """Bots whose grant names this key: [(name, role)]."""
         key = (key or "").strip().upper()
@@ -573,13 +585,26 @@ class Identity:
             if key in json.loads(r["items"])
         ]
 
-    def bot_may_create(self, actor: Actor, key: str, noun: str) -> None:
-        """Refuse (403) a bot creating a named item its grant doesn't name."""
+    def bot_may_create(self, actor: Actor, key: str, noun: str, admin: str | None = None) -> None:
+        """Refuse (403) a bot creating a named item its grant doesn't name (AMY-249). With
+        ``admin`` (the app's manage scope, e.g. ``projects:admin``): a bot without it may still
+        make an item its grant names, if the grant makes it an editor there. The caller has
+        already refused a key that exists, so this never hands over someone else's item."""
         if not actor.bot:
             return
         key = (key or "").strip().upper()
-        if key in ((self.bot_grant(actor.username) or {}).get("items") or []):
-            return
+        grant = self.bot_grant(actor.username) or {}
+        if key in (grant.get("items") or []):
+            if admin is None or (actor.scopes and admin in actor.scopes):
+                return
+            if grant.get("role") == "editor":
+                return
+            raise AccessError(
+                f"{actor.username} can't make {noun} {key}: its {self.app_name} grant gives it "
+                f"viewer on {key}. Ask an admin to make it editor on {key} in the hub (Service "
+                f"accounts), or to make {key} and keep {actor.username} as viewer.",
+                403,
+            )
         raise AccessError(
             f"{actor.username} can't make {noun} {key}: its {self.app_name} grant doesn't name "
             f"it. Ask an admin to add {key} to its {self.app_name} grant in the hub (Service "

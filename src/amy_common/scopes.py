@@ -31,12 +31,27 @@ NEVER = "!never"
 PUBLIC = "!public"
 ANY = "!any"
 TOOLS = "!tools"
+GRANTED = "!granted|"
 OLD_GRANT = "!old-grant"
 OLD_GRANT_REFUSAL = (
     "This service account's grant came from an Admin Dashboard too old to send scopes, so it "
     "may do nothing here (AMY-129). Ask an admin to update the Admin Dashboard and check the "
     "account's scopes in Settings, Service accounts."
 )
+
+
+def granted(admin: str, write: str) -> str:
+    """A rule for making one of the app's containers (a Tasks project, a Docs space) by key
+    (AMY-249). A service account passes with ``admin``, or with ``write`` alone; the app then
+    lets it make only an item its hub grant names, as editor (``Identity.bot_may_create``)."""
+    return f"{GRANTED}{admin}|{write}"
+
+
+def _granted(need: str | None) -> tuple[str, str] | None:
+    if not need or not need.startswith(GRANTED):
+        return None
+    admin, _, write = need.removeprefix(GRANTED).partition("|")
+    return admin, write
 
 
 @dataclass(frozen=True)
@@ -72,18 +87,33 @@ class ScopeMap:
         self.rules: list[tuple[set[str] | None, str, str]] = []
         self.tools: list[tuple[str, str]] = []
         for pattern, scope in tools:
-            if scope not in self.scopes and scope != NEVER:
-                raise ValueError(f"Tool rule {pattern!r} names an undeclared scope {scope!r}")
+            self._declared(scope, f"Tool rule {pattern!r}", (NEVER,))
             self.tools.append((pattern, scope))
         for pattern, scope in rules:
             methods, _, path = pattern.partition(" ")
-            if scope not in self.scopes and scope not in (NEVER, PUBLIC, ANY, TOOLS):
-                raise ValueError(f"Rule {pattern!r} names an undeclared scope {scope!r}")
+            self._declared(scope, f"Rule {pattern!r}", (NEVER, PUBLIC, ANY, TOOLS))
             allowed = None if methods == "*" else {m.strip().upper() for m in methods.split(",")}
             self.rules.append((allowed, path, scope))
 
+    def _declared(self, scope: str, what: str, markers: tuple[str, ...]) -> None:
+        pair = _granted(scope)
+        for one in pair or (scope,):
+            if one not in self.scopes and one not in markers:
+                raise ValueError(f"{what} names an undeclared scope {one!r}")
+
     def ids(self) -> list[str]:
         return list(self.scopes)
+
+    def _passes(self, need: str, scopes: frozenset[str] | set[str]) -> str | None:
+        """Why these scopes don't meet ``need``, or None if they do."""
+        pair = _granted(need)
+        if pair is None:
+            return None if need in scopes else self._needs(need)
+        admin, write = pair
+        if admin in scopes or write in scopes:
+            return None
+        return self._needs(write) + (f" ({admin} also works, but only {write} is needed to "
+                                     "make what its grant names.)")  # fmt: skip
 
     def reads(self) -> list[str]:
         return [s for s, v in self.scopes.items() if not v.write]
@@ -133,8 +163,8 @@ class ScopeMap:
             return
         if need is None or need == NEVER:
             raise HTTPException(403, "Service accounts can't use this.")
-        if need not in scopes:
-            raise HTTPException(403, self._needs(need))
+        if why := self._passes(need, scopes):
+            raise HTTPException(403, why)
 
     def _needs(self, need: str) -> str:
         label = self.scopes[need].label
@@ -156,7 +186,7 @@ class ScopeMap:
         need = self.tool_scope(name)
         if need is None or need == NEVER:
             return "Service accounts can't use this tool."
-        return None if need in scopes else self._needs(need)
+        return self._passes(need, scopes)
 
     def uncovered_tools(self, names: Iterable[str]) -> list[str]:
         return [n for n in names if self.tool_scope(n) is None]

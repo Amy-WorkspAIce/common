@@ -98,6 +98,8 @@ Extras: `charts` (matplotlib), `images` (Pillow). `ai`, `mcp` and `backup` need 
 
 **No scopes means nothing** (v0.14, AMY-129): a service account may only do what its scopes list. A grant the hub sends without `scopes` (an Admin Dashboard from before scopes) is stored as `OLD_GRANT`, and every request and tool call from it gets a 403 telling the admin to update the Admin Dashboard; a service key with no scopes list may do nothing. `Scope.admin` (ids ending in `:admin`, e.g. `projects:admin`) is in the manifest, and `ScopeMap.for_role(role)` gives a role-only grant least privilege: a viewer reads, an editor reads and writes, never admin.
 
+**A bot makes the one item its grant names** (v0.28, AMY-249): `granted(admin, write)` is a scope rule for making an app's container by key (`granted("projects:admin", "tasks:write")` on `POST /api/projects` and the `create_project` tool). A service account passes with either scope. The app then calls `bot_may_create(actor, key, noun, admin="projects:admin")`: without the admin scope, a bot may make only a key its hub grant names, and only if the grant makes it editor there. The app refuses a key that already exists before this, so nobody's item is taken over. `missing_note(name, key, noun, role, scopes, write)` is the sync note for a granted item that doesn't exist yet, saying whether the bot may make it or what it lacks.
+
 ## Changing it
 
 1. Change it here, with tests (`pip install -e ".[dev]"`, then `ruff check .`, `ruff format --check .`, `pytest -q`).

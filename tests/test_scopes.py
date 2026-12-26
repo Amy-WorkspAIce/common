@@ -140,3 +140,34 @@ def test_amy_129_a_grant_without_scopes_may_do_nothing():
     r = bot.get("/api/tasks")
     assert r.status_code == 403 and "Admin Dashboard" in r.json()["detail"]
     assert SCOPES.tool_refusal(frozenset({OLD_GRANT}), "list_tasks").startswith("This service")
+
+
+def test_amy_249_making_a_granted_item_needs_write_or_admin():
+    import pytest
+
+    from amy_common.scopes import granted
+
+    rule = granted("projects:admin", "tasks:write")
+    m = ScopeMap(
+        [*scopes, Scope("projects:admin", "Manage projects")],
+        [("POST /api/projects", rule), ("* /api/projects*", "projects:admin")],
+        tools=[("create_project", rule)],
+    )
+    assert m.scope_for("POST", "/api/projects") == rule
+    assert m.tool_refusal(frozenset({"tasks:write"}), "create_project") is None
+    assert m.tool_refusal(frozenset({"projects:admin"}), "create_project") is None
+    why = m.tool_refusal(frozenset({"tasks:read"}), "create_project")
+    assert why and "tasks:write" in why
+    with pytest.raises(ValueError):
+        ScopeMap([*scopes], [("POST /api/projects", granted("nope:admin", "tasks:write"))])
+
+    def auth(request: Request):
+        request.state.scopes = frozenset({"tasks:write"})
+        m.check(request)
+
+    app = FastAPI(dependencies=[Depends(auth)])
+    app.post("/api/projects")(lambda: {"ok": True})
+    app.patch("/api/projects/{ref}")(lambda: {"ok": True})
+    bot = TestClient(app)
+    assert bot.post("/api/projects").status_code == 200
+    assert "projects:admin" in bot.patch("/api/projects/GGN").json()["detail"]
